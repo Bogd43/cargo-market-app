@@ -957,7 +957,21 @@ async function completeRegistration(){
 
 
 function checkRegistrationGate(){
-  document.getElementById("registrationGate").style.display = "flex";
+  const gate = document.getElementById("registrationGate");
+  let savedProfile = {};
+  try { savedProfile = JSON.parse(localStorage.getItem("cm_profile") || "{}"); } catch(e) { savedProfile = {}; }
+  const savedToken = localStorage.getItem("cm_token");
+  // Keep the user signed in on this device after successful registration.
+  if(savedToken && savedProfile && savedProfile.name && savedProfile.phone){
+    profile = savedProfile;
+    role = savedProfile.role || localStorage.getItem("cm_role") || "customer";
+    localStorage.setItem("cm_role", role);
+    gate.style.display = "none";
+    setupRoleUI();
+    openPage("home");
+    return;
+  }
+  gate.style.display = "flex";
 }
 
 function exportCargoBackup(){
