@@ -300,6 +300,7 @@ let ordersView='active';
 let editingOrderId=null;
 let customerRatings=JSON.parse(localStorage.getItem('cm_customer_ratings')||'[]');
 let driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');
+let serverCatalogOrders=[];
 function openPage(id){
   // Ограничиваем страницы в соответствии с текущей ролью.
   if(role==='customer' && (id==='catalog' || id==='actions')) id='home';
@@ -492,34 +493,62 @@ async function createShipmentFromCalc(){
   }
 }
 
-function renderCatalog(){
-myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
-let all=[...demo,...myOrders.filter(x=>x.status==='Открыт')];
-const origin=(document.getElementById('filterOrigin')?.value||'').trim().toLowerCase();
-const destination=(document.getElementById('filterDestination')?.value||'').trim().toLowerCase();
-const maxWeight=Number(document.getElementById('filterWeight')?.value||0);
-const sort=document.getElementById('filterSort')?.value||'default';
-
-all=all.filter(x=>
-(!origin||x.origin.toLowerCase().includes(origin))&&
-(!destination||x.destination.toLowerCase().includes(destination))&&
-(!maxWeight||Number(x.weight)<=maxWeight)
-);
-
-if(sort==='price')all.sort((a,b)=>Number(a.price)-Number(b.price));
-if(sort==='priceDesc')all.sort((a,b)=>Number(b.price)-Number(a.price));
-if(sort==='weight')all.sort((a,b)=>Number(a.weight)-Number(b.weight));
-
-catalogList.innerHTML=all.length?all.map(x=>`<div class="shipment">
-<div class="route">📍 ${x.origin} → ${x.destination}</div>
-<div class="price">${Number(x.price||0).toLocaleString('ru-RU')} ₽</div>
-<div class="meta">📦 ${x.cargo}<br>📅 Подача: ${x.pickupDate||'Не указана'} · 🕒 ${x.pickupTime||'Не указано'}<br>⚖️ ${x.weight} кг · 🛣️ ${x.distance||'—'} км<br>🚛 ${x.body||'Фургон'}<br>💳 ${x.paymentMethod||'Наличные'}<br>🧾 ${x.vat||'Без НДС'}${x.paymentDetails?'<br>📝 '+x.paymentDetails:''}</div>
-<span class="tag">${x.status==="Открыт"?"🆕 Новая заявка":x.status}</span>
-<button class="primary full" onclick="offer(${x.id})">🤝 Откликнуться на груз</button>
-<button class="rolebtn" onclick="details(${x.id})">Подробнее о грузе</button>
-</div>`).join(''):'<div class="empty">По заданным фильтрам грузов не найдено. Попробуйте изменить параметры поиска.</div>';
+async function renderCatalog(){
+  const list=document.getElementById('catalogList');
+  if(!list)return;
+  list.innerHTML='<div class="empty">Загружаем доступные заявки…</div>';
+  myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  let serverOrders=[];
+  let loadError='';
+  try{
+    const rows=await cargoApi('/api/shipments');
+    serverOrders=(Array.isArray(rows)?rows:[]).map(row=>{
+      let meta={};
+      const description=String(row.description||'');
+      const match=description.match(/^CARGO_META:(\{[^\n]*\})/);
+      if(match){try{meta=JSON.parse(match[1]);}catch(e){}}
+      const cargo=description.replace(/^CARGO_META:\{[^\n]*\}\n?/,'').trim()||row.title||'Груз';
+      return {
+        id:row.id,serverId:row.id,origin:row.pickup_address||'',
+        destination:row.delivery_address||'',cargo,
+        weight:Number(meta.weight||0),distance:Number(meta.distance||0),
+        length:meta.length,width:meta.width,height:meta.height,
+        pallets:meta.pallets,body:meta.body||'Фургон',
+        price:Number(row.price_hint||0),pickupDate:row.pickup_date||'',
+        pickupTime:row.pickup_time||'',paymentMethod:meta.paymentMethod||'Наличные',
+        vat:meta.vat||'Без НДС',paymentDetails:meta.paymentDetails||'',
+        status:row.status==='open'?'Открыт':row.status
+      };
+    });
+  }catch(err){
+    console.error('Driver catalog API failed:',err);
+    loadError=err.message||'Не удалось загрузить заявки с сервера.';
+  }
+  serverCatalogOrders=serverOrders;
+  const localOrders=myOrders.filter(x=>x.status==='Открыт'&&!x.serverId);
+  let all=[...serverOrders,...localOrders,...demo];
+  const origin=(document.getElementById('filterOrigin')?.value||'').trim().toLowerCase();
+  const destination=(document.getElementById('filterDestination')?.value||'').trim().toLowerCase();
+  const maxWeight=Number(document.getElementById('filterWeight')?.value||0);
+  const sort=document.getElementById('filterSort')?.value||'default';
+  all=all.filter(x=>
+    (!origin||String(x.origin||'').toLowerCase().includes(origin))&&
+    (!destination||String(x.destination||'').toLowerCase().includes(destination))&&
+    (!maxWeight||!Number(x.weight)||Number(x.weight)<=maxWeight)
+  );
+  if(sort==='price')all.sort((a,b)=>Number(a.price)-Number(b.price));
+  if(sort==='priceDesc')all.sort((a,b)=>Number(b.price)-Number(a.price));
+  if(sort==='weight')all.sort((a,b)=>Number(a.weight)-Number(b.weight));
+  list.innerHTML=(all.length?all.map(x=>`<div class="shipment">
+  <div class="route">📍 ${x.origin} → ${x.destination}</div>
+  <div class="price">${Number(x.price||0).toLocaleString('ru-RU')} ₽</div>
+  <div class="meta">📦 ${x.cargo}<br>📅 Подача: ${x.pickupDate||'Не указана'} · 🕒 ${x.pickupTime||'Не указано'}<br>⚖️ ${x.weight||'—'} кг · 🛣️ ${x.distance||'—'} км<br>🚛 ${x.body||'Фургон'}<br>💳 ${x.paymentMethod||'Наличные'}<br>🧾 ${x.vat||'Без НДС'}${x.paymentDetails?'<br>📝 '+x.paymentDetails:''}</div>
+  <span class="tag">${x.status==="Открыт"?"🆕 Новая заявка":x.status}</span>
+  <button class="primary full" onclick="offer('${String(x.id).replace(/'/g,"\\'")}')">🤝 Откликнуться на груз</button>
+  <button class="rolebtn" onclick="details('${String(x.id).replace(/'/g,"\\'")}')">Подробнее о грузе</button>
+  </div>`).join(''):'<div class="empty">Открытых заявок пока нет.</div>')+
+  (loadError?'<div class="empty">Не удалось обновить каталог с сервера: '+loadError+'</div>':'');
 }
-
 function clearFilters(){
 document.getElementById('filterOrigin').value='';
 document.getElementById('filterDestination').value='';
@@ -529,14 +558,14 @@ renderCatalog();
 }
 
 function details(id){
-const x=[...demo,...myOrders].find(o=>o.id===id);
+const x=[...serverCatalogOrders,...demo,...myOrders].find(o=>String(o.id)===String(id));
 if(!x)return;
 alert('Груз: '+x.cargo+'\nМаршрут: '+x.origin+' → '+x.destination+'\nВес: '+x.weight+' кг\nРасстояние: '+(x.distance||'—')+' км\nТип кузова: '+(x.body||'Фургон')+'\nЦена: '+Number(x.price||0).toLocaleString('ru-RU')+' ₽');
 }
 
 function offer(id){
 if(role!=='driver'){alert('Только водитель может отправлять предложения.');return;}
-const x=[...demo,...myOrders].find(o=>o.id===id);
+const x=[...serverCatalogOrders,...demo,...myOrders].find(o=>String(o.id)===String(id));
 if(!x)return;
 if(x.status==='Перевозчик выбран'){
 alert('Заказ уже закреплён за перевозчиком.');
