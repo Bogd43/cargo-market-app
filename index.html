@@ -502,7 +502,8 @@ async function renderCatalog(){
   let loadError='';
   try{
     const rows=await cargoApi('/api/shipments');
-    serverOrders=(Array.isArray(rows)?rows:[]).map(row=>{
+    const shipments=Array.isArray(rows)?rows:(Array.isArray(rows?.shipments)?rows.shipments:[]);
+    serverOrders=shipments.map(row=>{
       let meta={};
       const description=String(row.description||'');
       const match=description.match(/^CARGO_META:(\{[^\n]*\})/);
