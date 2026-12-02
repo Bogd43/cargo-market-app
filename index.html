@@ -139,7 +139,7 @@ textarea{min-height:75px;resize:vertical}
 
 <button class="primary full" type="submit">Опубликовать заявку</button>
 </form>
-<p class="note">Демо-режим: заявка сохраняется только в этом браузере, сервер пока не подключён.</p>
+<p class="note">Новые заявки сохраняются на тестовом сервере Cargo Mini App.</p>
 
 
 </section>
@@ -187,6 +187,8 @@ textarea{min-height:75px;resize:vertical}
 
 <label>Расстояние, км</label>
 <input id="calcDistance" type="number" min="1" placeholder="Введите километраж">
+
+<div class="row"><div><label>📅 Дата подачи</label><input id="calcPickupDate" type="date" required></div><div><label>🕒 Время подачи</label><input id="calcPickupTime" type="time" required></div></div>
 
 <label>Количество грузчиков</label>
 <select id="calcLoaders">
@@ -412,7 +414,34 @@ function calculatePrice(){
   };
 }
 
-function createShipmentFromCalc(){
+
+const CARGO_API = 'https://cargo-mini-app-api-sandbox.lolololovsjshhh.workers.dev';
+async function cargoApi(path, options={}) {
+  const token = localStorage.getItem('cm_token');
+  if (!token) throw new Error('Сессия не найдена. Выйдите и зарегистрируйтесь заново.');
+  const headers = {...(options.headers||{}), 'Authorization':'Bearer '+token};
+  if (options.body && !headers['Content-Type']) headers['Content-Type']='application/json';
+  const response = await fetch(CARGO_API+path, {...options, headers});
+  const result = await response.json().catch(()=>({}));
+  if (!response.ok) throw new Error(result.error || 'Ошибка сервера ('+response.status+').');
+  return result;
+}
+function cargoServerDescription(data) {
+  return 'CARGO_META:'+JSON.stringify({
+    weight:data.weight, distance:data.distance, length:data.length, width:data.width,
+    height:data.height, pallets:data.pallets, body:data.body, load:data.load,
+    paymentMethod:data.paymentMethod, vat:data.vat, paymentDetails:data.paymentDetails,
+    customerManagerName:data.customerManagerName, customerManagerPhone:data.customerManagerPhone
+  })+'\\n'+(data.cargo||'');
+}
+function cargoLocalOrder(server, data) {
+  return {
+    ...data, id:server.id, serverId:server.id, status:'Открыт',
+    createdAt:Date.now(), customerId:profile.id||null
+  };
+}
+
+async function createShipmentFromCalc(){
   if(!window.calcData){
     alert('Сначала рассчитайте стоимость.');
     return;
@@ -421,9 +450,11 @@ function createShipmentFromCalc(){
   const origin=document.getElementById('calcOrigin').value.trim();
   const destination=document.getElementById('calcDestination').value.trim();
   const cargo=document.getElementById('calcCargo').value.trim();
+  const pickupDate=document.getElementById('calcPickupDate').value;
+  const pickupTime=document.getElementById('calcPickupTime').value;
 
-  if(!origin || !destination || !cargo){
-    alert('Укажите адрес отправления, доставки и описание груза.');
+  if(!origin || !destination || !cargo || !pickupDate || !pickupTime){
+    alert('Укажите адреса, описание груза, дату и время подачи.');
     return;
   }
 
@@ -434,35 +465,31 @@ function createShipmentFromCalc(){
     (d.loading?' | Погрузка':'')+
     (d.unloading?' | Разгрузка':'');
 
-  const orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
-
-  const order={
-    id:Date.now(),
-    origin:origin,
-    destination:destination,
-    weight:Number(d.weight),
-    distance:Number(d.distance),
-    length:d.length,
-    width:d.width,
-    height:d.height,
-    pallets:d.pallets,
-    body:'Фургон',
-    load:'Отдельная машина',
-    cargo:cargoDescription,
-    price:Number(d.total),
-    customerName:profile.name||'',
-    customerPhone:profile.phone||'',
-    customerManagerName:profile.managerName||'',
-    customerManagerPhone:profile.managerPhone||'',
-    status:'Открыт'
+  const data={
+    origin,destination,weight:Number(d.weight),distance:Number(d.distance),
+    length:d.length,width:d.width,height:d.height,pallets:d.pallets,
+    body:'Фургон',load:'Отдельная машина',cargo:cargoDescription,
+    price:Number(d.total),pickupDate,pickupTime,paymentMethod:'Наличные',vat:'Без НДС',paymentDetails:'',
+    customerName:profile.name||'',customerPhone:profile.phone||'',
+    customerManagerName:profile.managerName||'',customerManagerPhone:profile.managerPhone||''
   };
-
-  orders.unshift(order);
-  localStorage.setItem('cm_orders',JSON.stringify(orders));
-  myOrders=orders;
-
-  alert('Заявка опубликована! Она сохранена и доступна перевозчикам.');
-  openPage('orders');
+  try {
+    const server=await cargoApi('/api/shipments',{method:'POST',body:JSON.stringify({
+      title:data.cargo, description:cargoServerDescription(data),
+      pickup_address:data.origin, delivery_address:data.destination,
+      pickup_date:data.pickupDate, pickup_time:data.pickupTime,
+      cargo_dimensions:[data.length,data.width,data.height].filter(Boolean).join('×'),
+      price_hint:data.price
+    })});
+    const orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+    const order=cargoLocalOrder(server,data);
+    orders.unshift(order); localStorage.setItem('cm_orders',JSON.stringify(orders)); myOrders=orders;
+    alert('Заявка сохранена на сервере. Номер: '+server.id);
+    openPage('orders');
+  } catch(err) {
+    console.error('Create shipment failed:',err);
+    alert('Не удалось опубликовать заявку на сервере: '+err.message);
+  }
 }
 
 function renderCatalog(){
@@ -754,24 +781,58 @@ function resetShipmentForm(){
   document.querySelector('#form h1').textContent='Новая перевозка';
 }
 
-shipmentForm.addEventListener('submit',e=>{
+shipmentForm.addEventListener('submit',async e=>{
 if(role!=='customer'){e.preventDefault();alert('Создавать и изменять заказы может только заказчик.');return;}
 e.preventDefault();
 const f=new FormData(shipmentForm);
-const editId=Number(f.get('editingOrderId')||editingOrderId||0);
-const data={origin:f.get('origin'),destination:f.get('destination'),pickupDate:f.get('pickupDate'),pickupTime:f.get('pickupTime'),weight:Number(f.get('weight')),distance:Number(f.get('distance')),length:f.get('length'),width:f.get('width'),height:f.get('height'),pallets:f.get('pallets'),body:f.get('body'),load:f.get('load'),cargo:f.get('cargo'),price:Number(f.get('price')),paymentMethod:f.get('paymentMethod')||'Наличные',vat:f.get('vat')||'Без НДС',paymentDetails:f.get('paymentDetails')||'',customerName:profile.name||'',customerPhone:profile.phone||'',customerManagerName:profile.managerName||'',customerManagerPhone:profile.managerPhone||''};
-if(editId){
-  const idx=myOrders.findIndex(o=>o.id===editId&&o.customerPhone===profile.phone&&o.status==='Открыт');
-  if(idx<0){alert('Не удалось найти открытый заказ для редактирования.');resetShipmentForm();openPage('orders');return;}
-  myOrders[idx]={...myOrders[idx],...data,updatedAt:Date.now()};
+const editId=String(f.get('editingOrderId')||editingOrderId||'');
+const data={
+  origin:f.get('origin'),destination:f.get('destination'),
+  pickupDate:f.get('pickupDate'),pickupTime:f.get('pickupTime'),
+  weight:Number(f.get('weight')),distance:Number(f.get('distance')),
+  length:f.get('length'),width:f.get('width'),height:f.get('height'),
+  pallets:f.get('pallets'),body:f.get('body'),load:f.get('load'),
+  cargo:f.get('cargo'),price:Number(f.get('price')),
+  paymentMethod:f.get('paymentMethod')||'Наличные',
+  vat:f.get('vat')||'Без НДС',paymentDetails:f.get('paymentDetails')||'',
+  customerName:profile.name||'',customerPhone:profile.phone||'',
+  customerManagerName:profile.managerName||'',customerManagerPhone:profile.managerPhone||''
+};
+const submitButton=shipmentForm.querySelector('button[type="submit"]');
+submitButton.disabled=true; submitButton.textContent='Сохранение на сервере...';
+try {
+  if(editId) {
+    const existing=myOrders.find(o=>String(o.id)===editId||String(o.serverId)===editId);
+    if(!existing||!existing.serverId) throw new Error('Редактирование старой локальной заявки пока не подключено. Новые серверные заявки можно будет редактировать следующим этапом.');
+    await cargoApi('/api/shipments/'+encodeURIComponent(existing.serverId),{method:'PATCH',body:JSON.stringify({
+      title:data.cargo,description:cargoServerDescription(data),
+      pickup_address:data.origin,delivery_address:data.destination,
+      pickup_date:data.pickupDate,pickup_time:data.pickupTime,
+      cargo_dimensions:[data.length,data.width,data.height].filter(Boolean).join('×'),
+      price_hint:data.price
+    })});
+    const idx=myOrders.findIndex(o=>o===existing);
+    myOrders[idx]={...existing,...data};
+    alert('Изменения сохранены на сервере.');
+  } else {
+    const server=await cargoApi('/api/shipments',{method:'POST',body:JSON.stringify({
+      title:data.cargo,description:cargoServerDescription(data),
+      pickup_address:data.origin,delivery_address:data.destination,
+      pickup_date:data.pickupDate,pickup_time:data.pickupTime,
+      cargo_dimensions:[data.length,data.width,data.height].filter(Boolean).join('×'),
+      price_hint:data.price
+    })});
+    myOrders.unshift(cargoLocalOrder(server,data));
+    alert('Заявка опубликована на сервере! Номер: '+server.id);
+  }
   localStorage.setItem('cm_orders',JSON.stringify(myOrders));
-  alert('Изменения сохранены.');
-}else{
-  const order={id:Date.now(),...data,status:'Открыт',createdAt:Date.now()};
-  myOrders.unshift(order);localStorage.setItem('cm_orders',JSON.stringify(myOrders));
-  alert('Заявка опубликована!');
+  resetShipmentForm();openPage('orders');
+} catch(err) {
+  console.error('Shipment save failed:',err);
+  alert('Не удалось сохранить заявку на сервере: '+err.message);
+} finally {
+  submitButton.disabled=false;submitButton.textContent=editId?'Сохранить изменения':'Опубликовать заявку';
 }
-resetShipmentForm();openPage('orders');
 });
 
 function saveProfile(){
@@ -898,7 +959,7 @@ async function completeRegistration(){
 
   try {
     const response = await fetch(
-      'https://cargo-mini-app-api-sandbox.lolololovsjshhh.workers.dev/api/register',
+      CARGO_API+'/api/register',
       {
         method: 'POST',
         headers: {
@@ -961,7 +1022,7 @@ async function checkRegistrationGate(){
   const token = localStorage.getItem('cm_token');
   if(token){
     try{
-        const response = await fetch('https://cargo-mini-app-api-sandbox.lolololovsjshhh.workers.dev/api/me', {
+        const response = await fetch(CARGO_API+'/api/me', {
         method:'GET',
         headers:{'Authorization':'Bearer '+token}
       });
