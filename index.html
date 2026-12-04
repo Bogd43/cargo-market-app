@@ -635,76 +635,30 @@ if(!x)return;
 alert('Груз: '+x.cargo+'\nМаршрут: '+x.origin+' → '+x.destination+'\nВес: '+x.weight+' кг\nРасстояние: '+(x.distance||'—')+' км\nТип кузова: '+(x.body||'Фургон')+'\nЦена: '+Number(x.price||0).toLocaleString('ru-RU')+' ₽');
 }
 
-function offer(id){
+async function offer(id){
 if(role!=='driver'){alert('Только водитель может отправлять предложения.');return;}
 const x=[...serverCatalogOrders,...demo,...myOrders].find(o=>String(o.id)===String(id));
 if(!x)return;
-if(x.status==='Перевозчик выбран'){
-alert('Заказ уже закреплён за перевозчиком.');
-return;
-}
+if(x.status==='Перевозчик выбран'||x.status==='assigned'){alert('Заказ уже закреплён за перевозчиком.');return;}
+if(x.demo){alert('Демо-заказы не принимают реальные отклики.');return;}
 const price=prompt('Предложите свою цену за перевозку, ₽:',x.price||'');
 if(price===null)return;
 const n=Number(price);
 if(!Number.isFinite(n)||n<=0){alert('Введите корректную цену.');return;}
-let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
-if(offers.some(o=>o.shipmentId===id&&o.status==='На рассмотрении')){
-alert('Вы уже отправили предложение по этому грузу.');
-return;
+try{
+ const response=await cargoApi('/api/offers',{method:'POST',body:JSON.stringify({shipment_id:x.serverId||x.id,price:n,message:''})});
+ alert('Отклик сохранён на сервере. Цена: '+n.toLocaleString('ru-RU')+' ₽');
+ await renderCatalog();
+}catch(e){alert('Не удалось отправить отклик: '+e.message);}
 }
-offers.unshift({
-id:Date.now(),
-shipmentId:id,
-route:x.origin+' → '+x.destination,
-cargo:x.cargo,
-price:n,
-driverName:profile.name||'Перевозчик демо',
-driverPhone:profile.phone||'Не указан',
-driverManagerName:profile.managerName||'',
-driverManagerPhone:profile.managerPhone||'',
-driverCar:profile.car||'',
-driverCarColor:profile.carColor||'',
-driverCarPlate:profile.carPlate||'',
-driverCarDimensions:profile.carDimensions||'',
-driverCarCapacity:profile.carCapacity||'',
-status:'На рассмотрении'
-});
-localStorage.setItem('cm_offers',JSON.stringify(offers));
-alert('Предложение отправлено заказчику! Цена: '+n.toLocaleString('ru-RU')+' ₽');
-renderCatalog();
-}
-
-function chooseDriver(shipmentId, offerId){
+async function chooseDriver(shipmentId, offerId){
 if(role!=='customer'){alert('Выбор перевозчика доступен только заказчику.');return;}
-let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
-let orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
-const order=orders.find(o=>String(o.id)===String(shipmentId));
-const selected=offers.find(o=>String(o.id)===String(offerId)&&String(o.shipmentId)===String(shipmentId));
-if(!order||!selected){alert('Не удалось найти заявку или предложение.');return;}
-if(order.status!=='Открыт'){alert('Выбрать перевозчика можно только для открытого заказа.');return;}
-if(selected.status!=='На рассмотрении'){alert('Это предложение уже обработано.');return;}
-order.status='Перевозчик выбран';
-order.selectedDriver=selected.driverName;
-order.selectedPhone=selected.driverPhone;
-order.selectedPrice=selected.price;
-order.selectedManagerName=selected.driverManagerName||'';
-order.selectedManagerPhone=selected.driverManagerPhone||'';
-order.selectedCar=selected.driverCar||'';
-order.selectedCarColor=selected.driverCarColor||'';
-order.selectedCarPlate=selected.driverCarPlate||'';
-order.selectedCarDimensions=selected.driverCarDimensions||'';
-order.selectedCarCapacity=selected.driverCarCapacity||'';
-selected.status='Выбран';
-offers.forEach(o=>{
-if(o.shipmentId===shipmentId&&o.id!==offerId&&o.status==='На рассмотрении')o.status='Отклонён';
-});
-localStorage.setItem('cm_orders',JSON.stringify(orders));
-localStorage.setItem('cm_offers',JSON.stringify(offers));
-myOrders=orders;
-alert('Перевозчик выбран! Цена: '+selected.price.toLocaleString('ru-RU')+' ₽');
-renderOrders();
+try{
+ await cargoApi('/api/shipments/'+encodeURIComponent(shipmentId)+'/choose-driver',{method:'POST',body:JSON.stringify({offer_id:offerId})});
+ alert('Перевозчик выбран! Заказ закреплён на сервере.');
+ await renderOrders();
+}catch(e){alert('Не удалось выбрать перевозчика: '+e.message);}
 }
-
 function rateCustomerPrompt(shipmentId){
 if(role!=='driver'){alert('Оценивать заказчика может только водитель.');return;}
 const stars=prompt('Оцените заказчика от 1 до 5 звёзд:');
