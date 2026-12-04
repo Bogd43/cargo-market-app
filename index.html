@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#101b2d">
 <title>Cargo Market</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 <style>
 :root{--bg:#101b2d;--card:#1b2a3e;--card2:#203653;--line:#2c405a;--orange:#ff891e;--text:#f6f8fc;--muted:#9eafc4;--green:#42c98b}
 *{box-sizing:border-box}
@@ -72,7 +73,8 @@ textarea{min-height:75px;resize:vertical}
 #registrationGate .reg-role.selected{border-color:#2563eb;background:#eff6ff}
 #registrationGate button{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 #registrationGate .reg-error{color:#dc2626;margin-top:12px}
-\n.danger{background:#d64545;color:#fff;border:0;border-radius:12px;padding:12px;margin-top:8px;width:100%;font-weight:700}
+
+.danger{background:#d64545;color:#fff;border:0;border-radius:12px;padding:12px;margin-top:8px;width:100%;font-weight:700}
 </style>
 </head>
 <body>
@@ -229,8 +231,9 @@ textarea{min-height:75px;resize:vertical}
 <div><label>Сортировка</label>
 <select id="filterSort"><option value="default">По умолчанию</option><option value="price">Сначала дешевле</option><option value="priceDesc">Сначала дороже</option><option value="weight">По весу</option></select></div>
 </div>
-<button class="primary full" onclick="renderCatalog()">🔎 Найти грузы</button>
+<button class="primary full" onclick="renderCatalog()">🔎 Найти / обновить грузы</button>
 <button class="rolebtn" onclick="clearFilters()">Сбросить фильтры</button>
+<div id="catalogSyncStatus" class="note" style="margin-top:10px"></div>
 </div>
 <div id="catalogList"></div>
 </section>
@@ -272,7 +275,9 @@ textarea{min-height:75px;resize:vertical}
 
 <div class="panel" style="margin-top:16px"><h3>💾 Резервная копия данных</h3><p class="meta">Сохраните профили, заказы, отклики и оценки в файл. Восстановление заменит текущие данные Cargo Mini App.</p><button class="primary full" onclick="exportCargoBackup()">⬇️ Сохранить резервную копию</button><button class="rolebtn full" onclick="document.getElementById('backupImportFile').click()">📥 Восстановить из файла</button><input id="backupImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importCargoBackup(event)"></div>
 <button class="primary full" onclick="saveProfile()">Сохранить профиль</button>
-<button class="rolebtn" onclick="openPage('actions')">🔄 Сменить роль</button>
+<button class="rolebtn" onclick="switchRole()">🔄 Переключить роль (локально)</button>
+<button class="danger" onclick="logoutAccount()">🚪 Выйти и войти под другим аккаунтом</button>
+<p class="note" style="text-align:center">Cargo Market Mini App · v2.2 (API sync)</p>
 </div>
 </section>
 </div>
@@ -328,8 +333,18 @@ function setRole(r){
 function switchRole(){
   const next=role==='customer'?'driver':'customer';
   const label=next==='driver'?'перевозчика':'заказчика';
-  if(!confirm('Переключиться в режим '+label+'? Ваши заказы, история и отзывы сохранятся.'))return;
+  const serverRole=profile.serverRole||profile.role;
+  const warn=(serverRole && serverRole!==next) ? '\n\n⚠️ Токен на сервере привязан к роли «'+(serverRole==='driver'?'перевозчик':'заказчик')+'». Для реальных заявок/откликов нажмите «Выйти» в Профиле.' : '';
+  if(!confirm('Переключиться в режим '+label+'?'+warn))return;
   setRole(next);
+}
+function logoutAccount(){
+  if(!confirm('Выйти из аккаунта и зарегистрироваться заново?'))return;
+  localStorage.removeItem('cm_token');
+  localStorage.removeItem('cm_role');
+  localStorage.removeItem('cm_profile');
+  profile={}; role='customer'; serverCatalogOrders=[];
+  document.getElementById('registrationGate').style.display='flex';
 }
 function setupRoleUI(){
   const home=document.getElementById('roleHomeContent');
@@ -417,14 +432,35 @@ function calculatePrice(){
 
 
 const CARGO_API = 'https://cargo-mini-app-api-sandbox.lolololovsjshhh.workers.dev';
+let catalogRequestSeq = 0;
+function extractShipmentsArray(p){
+  if(Array.isArray(p)) return p;
+  if(Array.isArray(p?.shipments)) return p.shipments;
+  if(Array.isArray(p?.results)) return p.results;
+  if(Array.isArray(p?.data)) return p.data;
+  return [];
+}
 async function cargoApi(path, options={}) {
+  const { optionalAuth=false, skipAuth=false, ...fetchOptions } = options;
+  const method = String(fetchOptions.method || 'GET').toUpperCase();
   const token = localStorage.getItem('cm_token');
-  if (!token) throw new Error('Сессия не найдена. Выйдите и зарегистрируйтесь заново.');
-  const headers = {...(options.headers||{}), 'Authorization':'Bearer '+token};
-  if (options.body && !headers['Content-Type']) headers['Content-Type']='application/json';
-  const response = await fetch(CARGO_API+path, {...options, headers});
+  if (!token && !optionalAuth && !skipAuth) {
+    throw new Error('Сессия не найдена. Откройте «Профиль» → «Выйти» и войдите заново.');
+  }
+  const headers = {...(fetchOptions.headers||{})};
+  if (token && !skipAuth) headers['Authorization'] = 'Bearer ' + token;
+  if (fetchOptions.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  let url = CARGO_API + path;
+  if (method === 'GET') url += (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+  const reqInit = {...fetchOptions, method};
+  if (Object.keys(headers).length > 0) reqInit.headers = headers;
+  const response = await fetch(url, reqInit);
   const result = await response.json().catch(()=>({}));
-  if (!response.ok) throw new Error(result.error || 'Ошибка сервера ('+response.status+').');
+  if (!response.ok) {
+    const err = new Error(result.error || 'Ошибка сервера ('+response.status+').');
+    err.status = response.status;
+    throw err;
+  }
   return result;
 }
 function cargoServerDescription(data) {
@@ -433,7 +469,7 @@ function cargoServerDescription(data) {
     height:data.height, pallets:data.pallets, body:data.body, load:data.load,
     paymentMethod:data.paymentMethod, vat:data.vat, paymentDetails:data.paymentDetails,
     customerManagerName:data.customerManagerName, customerManagerPhone:data.customerManagerPhone
-  })+'\\n'+(data.cargo||'');
+  })+'\n'+(data.cargo||'');
 }
 function cargoLocalOrder(server, data) {
   return {
@@ -495,60 +531,86 @@ async function createShipmentFromCalc(){
 
 async function renderCatalog(){
   const list=document.getElementById('catalogList');
+  const statusEl=document.getElementById('catalogSyncStatus');
   if(!list)return;
-  list.innerHTML='<div class="empty">Загружаем доступные заявки…</div>';
+  const reqId=++catalogRequestSeq;
+  list.innerHTML='<div class="empty">Загружаем заявки с сервера…</div>';
   myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
-  let serverOrders=[];
-  let loadError='';
+  let serverOrders=[]; let loadError='';
   try{
-    const rows=await cargoApi('/api/shipments');
-    const shipments=Array.isArray(rows)?rows:(Array.isArray(rows?.shipments)?rows.shipments:[]);
+    let shipments=[];
+    try {
+      shipments=extractShipmentsArray(await cargoApi('/api/shipments',{skipAuth:true}));
+    } catch(pubErr) {
+      if(localStorage.getItem('cm_token')){
+        shipments=extractShipmentsArray(await cargoApi('/api/shipments',{optionalAuth:true}));
+      } else { throw pubErr; }
+    }
+    if(shipments.length===0 && localStorage.getItem('cm_token')){
+      try{
+        const authArr=extractShipmentsArray(await cargoApi('/api/shipments',{optionalAuth:true}));
+        if(authArr.length>0) shipments=authArr;
+      }catch(_){}
+    }
     serverOrders=shipments.map(row=>{
       let meta={};
-      const description=String(row.description||'');
-      const match=description.match(/^CARGO_META:(\{[^\n]*\})/);
-      if(match){try{meta=JSON.parse(match[1]);}catch(e){}}
-      const cargo=description.replace(/^CARGO_META:\{[^\n]*\}\n?/,'').trim()||row.title||'Груз';
+      const raw=String(row.description||'');
+      let cargo=raw;
+      if(raw.startsWith('CARGO_META:')){
+        const rest=raw.slice(11);
+        const m=rest.match(/^(.*?)(?:\\n|\r?\n)([\s\S]*)$/);
+        try{ meta=JSON.parse(m?m[1]:rest); cargo=m?m[2]:''; }catch(_){}
+      }
+      cargo=String(cargo||'').replace(/^(?:\\n|\r?\n)+/,'').trim()||row.title||'Груз';
+      const st=String(row.status||'open').toLowerCase();
       return {
-        id:row.id,serverId:row.id,origin:row.pickup_address||'',
-        destination:row.delivery_address||'',cargo,
-        weight:Number(meta.weight||0),distance:Number(meta.distance||0),
-        length:meta.length,width:meta.width,height:meta.height,
-        pallets:meta.pallets,body:meta.body||'Фургон',
-        price:Number(row.price_hint||0),pickupDate:row.pickup_date||'',
-        pickupTime:row.pickup_time||'',paymentMethod:meta.paymentMethod||'Наличные',
-        vat:meta.vat||'Без НДС',paymentDetails:meta.paymentDetails||'',
-        status:row.status==='open'?'Открыт':row.status
+        id:row.id, serverId:row.id, isServer:true,
+        origin:row.pickup_address||'', destination:row.delivery_address||'', cargo,
+        weight:Number(meta.weight||0), distance:Number(meta.distance||0),
+        length:meta.length, width:meta.width, height:meta.height,
+        pallets:meta.pallets, body:meta.body||'Фургон',
+        price:Number(row.price_hint||0), pickupDate:row.pickup_date||'',
+        pickupTime:row.pickup_time||'', paymentMethod:meta.paymentMethod||'Наличные',
+        vat:meta.vat||'Без НДС', paymentDetails:meta.paymentDetails||'',
+        status:(st==='open'||st==='new'||st==='открыт')?'Открыт':row.status
       };
-    });
+    }).filter(x=>x.status==='Открыт');
   }catch(err){
     console.error('Driver catalog API failed:',err);
     loadError=err.message||'Не удалось загрузить заявки с сервера.';
   }
+  if(reqId!==catalogRequestSeq)return;
   serverCatalogOrders=serverOrders;
   const localOrders=myOrders.filter(x=>x.status==='Открыт'&&!x.serverId);
-  let all=[...serverOrders,...localOrders,...demo];
   const origin=(document.getElementById('filterOrigin')?.value||'').trim().toLowerCase();
   const destination=(document.getElementById('filterDestination')?.value||'').trim().toLowerCase();
   const maxWeight=Number(document.getElementById('filterWeight')?.value||0);
   const sort=document.getElementById('filterSort')?.value||'default';
-  all=all.filter(x=>
-    (!origin||String(x.origin||'').toLowerCase().includes(origin))&&
-    (!destination||String(x.destination||'').toLowerCase().includes(destination))&&
-    (!maxWeight||!Number(x.weight)||Number(x.weight)<=maxWeight)
-  );
-  if(sort==='price')all.sort((a,b)=>Number(a.price)-Number(b.price));
-  if(sort==='priceDesc')all.sort((a,b)=>Number(b.price)-Number(a.price));
-  if(sort==='weight')all.sort((a,b)=>Number(a.weight)-Number(b.weight));
-  list.innerHTML=(all.length?all.map(x=>`<div class="shipment">
-  <div class="route">📍 ${x.origin} → ${x.destination}</div>
-  <div class="price">${Number(x.price||0).toLocaleString('ru-RU')} ₽</div>
-  <div class="meta">📦 ${x.cargo}<br>📅 Подача: ${x.pickupDate||'Не указана'} · 🕒 ${x.pickupTime||'Не указано'}<br>⚖️ ${x.weight||'—'} кг · 🛣️ ${x.distance||'—'} км<br>🚛 ${x.body||'Фургон'}<br>💳 ${x.paymentMethod||'Наличные'}<br>🧾 ${x.vat||'Без НДС'}${x.paymentDetails?'<br>📝 '+x.paymentDetails:''}</div>
-  <span class="tag">${x.status==="Открыт"?"🆕 Новая заявка":x.status}</span>
-  <button class="primary full" onclick="offer('${String(x.id).replace(/'/g,"\\'")}')">🤝 Откликнуться на груз</button>
-  <button class="rolebtn" onclick="details('${String(x.id).replace(/'/g,"\\'")}')">Подробнее о грузе</button>
-  </div>`).join(''):'<div class="empty">Открытых заявок пока нет.</div>')+
-  (loadError?'<div class="empty">Не удалось обновить каталог с сервера: '+loadError+'</div>':'');
+  const filt=arr=>{
+    let r=arr.filter(x=>(!origin||String(x.origin||'').toLowerCase().includes(origin))&&(!destination||String(x.destination||'').toLowerCase().includes(destination))&&(!maxWeight||!Number(x.weight)||Number(x.weight)<=maxWeight));
+    if(sort==='price')r.sort((a,b)=>Number(a.price)-Number(b.price));
+    if(sort==='priceDesc')r.sort((a,b)=>Number(b.price)-Number(a.price));
+    if(sort==='weight')r.sort((a,b)=>Number(a.weight)-Number(b.weight));
+    return r;
+  };
+  const live=filt([...serverOrders,...localOrders]);
+  const demos=filt(demo);
+  if(statusEl){
+    const t=new Date().toLocaleTimeString('ru-RU');
+    statusEl.textContent=loadError?'⚠️ Ошибка ('+t+'): '+loadError:'✅ Сервер: '+serverOrders.length+' открытых заявок · '+t;
+  }
+  const card=(x,isDemo)=>'<div class="shipment" style="'+(x.isServer?'border-color:#ff891e':'')+'">'+
+    '<div class="route">📍 '+x.origin+' → '+x.destination+'</div>'+
+    '<div class="price">'+Number(x.price||0).toLocaleString('ru-RU')+' ₽</div>'+
+    '<div class="meta">📦 '+x.cargo+'<br>📅 Подача: '+(x.pickupDate||'Не указана')+' · 🕒 '+(x.pickupTime||'Не указано')+'<br>⚖️ '+(x.weight||'—')+' кг · 🛣️ '+(x.distance||'—')+' км<br>🚛 '+(x.body||'Фургон')+'<br>💳 '+(x.paymentMethod||'Наличные')+'<br>🧾 '+(x.vat||'Без НДС')+(x.paymentDetails?'<br>📝 '+x.paymentDetails:'')+'</div>'+
+    '<span class="tag">'+(isDemo?'🧪 Демо-пример':'🌐 Заявка с сервера')+'</span>'+
+    '<span class="tag">'+(x.status==='Открыт'?'🆕 Новая заявка':x.status)+'</span>'+
+    '<button class="primary full" onclick="offer(\''+String(x.id).replace(/'/g,"\\'")+'\')">🤝 Откликнуться на груз</button>'+
+    '<button class="rolebtn" onclick="details(\''+String(x.id).replace(/'/g,"\\'")+'\')">Подробнее о грузе</button></div>';
+  list.innerHTML=(loadError?'<div class="panel" style="border-color:#d64545;color:#fecaca">⚠️ '+loadError+'</div>':'')+
+    '<h2>🌐 Актуальные заявки ('+live.length+')</h2>'+
+    (live.length?live.map(x=>card(x,false)).join(''):'<div class="empty">Открытых заявок пока нет.</div>')+
+    (demos.length?'<h2 style="opacity:.7;font-size:18px">🧪 Демо-примеры ('+demos.length+')</h2>'+demos.map(x=>card(x,true)).join(''):'');
 }
 function clearFilters(){
 document.getElementById('filterOrigin').value='';
@@ -702,7 +764,7 @@ if(role!=='customer'){alert('Подтверждать завершение мо�
 function customerRateDriverUI(order){
   driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');
   const rated=driverRatings.find(r=>String(r.shipmentId)===String(order.id)&&normalizePhone(r.customerPhone)===normalizePhone(profile.phone));
-  return rated?`<div class="panel"><strong>⭐ Ваша оценка водителя: ${rated.stars}/5</strong><div class="meta">${rated.comment||'Без комментария'}</div></div>`:`<button class="primary full" onclick="rateDriverPrompt(${order.id})">⭐ Оценить водителя</button>`;
+  return rated?`<div class="panel"><strong>⭐ Ваша оценка водителя: ${rated.stars}/5</strong><div class="meta">${rated.comment||'Без комментария'}</div></div>`:`<button class="primary full" onclick="rateDriverPrompt('${String(order.id)}')">⭐ Оценить водителя</button>`;
 }
 function rateDriverPrompt(id){
 if(role!=='customer'){alert('Оценивать водителя может только заказчик.');return;}
@@ -747,9 +809,9 @@ const alreadyRated=customerRatings.some(r=>r.shipmentId===x.shipmentId&&r.driver
 const ratingUI=(ordersView==='history'&&customerOrder&&customerOrder.status==='Завершён'&&x.status==='Выбран')
 ? (alreadyRated
 ? `<div class="panel"><strong>⭐ Ваша оценка заказчика: ${customerRatings.find(r=>r.shipmentId===x.shipmentId&&r.driverId===profile.phone)?.stars||'—'}/5</strong><div class="meta">${customerRatings.find(r=>r.shipmentId===x.shipmentId&&r.driverId===profile.phone)?.comment||''}</div></div>`
-: `<button class="primary full" onclick="rateCustomerPrompt(${x.shipmentId})">⭐ Оценить заказчика</button>`)
+: `<button class="primary full" onclick="rateCustomerPrompt('${String(x.shipmentId)}')">⭐ Оценить заказчика</button>`)
 : '';
-const completionBtn=(ordersView==='active'&&customerOrder&&customerOrder.status==='Перевозчик выбран'&&x.status==='Выбран')?`<button class="primary full" onclick="driverMarkComplete(${x.shipmentId})">🏁 Отметить перевозку завершённой</button>`:'';
+const completionBtn=(ordersView==='active'&&customerOrder&&customerOrder.status==='Перевозчик выбран'&&x.status==='Выбран')?`<button class="primary full" onclick="driverMarkComplete('${String(x.shipmentId)}')">🏁 Отметить перевозку завершённой</button>`:'';
 return `<div class="shipment"><div class="route">${x.route}</div><div class="meta">${x.cargo}</div><div class="price">${Number(x.price).toLocaleString('ru-RU')} ₽</div><span class="status">${x.status}</span>${contacts}${completionBtn}${ratingUI}</div>`;
 }).join('')
 : '<div class="empty">Пока нет откликов. Перейдите в каталог.</div>';
@@ -761,8 +823,8 @@ ordersList.innerHTML=customerOrders.length
 ? customerOrders.map(x=>{
 let related=offers.filter(o=>o.shipmentId===x.id);
 let chosen=x.selectedDriver?`<div class="panel"><strong>✅ Перевозчик выбран</strong><div class="meta">👤 ${x.selectedDriver}<br>📞 ${x.selectedPhone||'—'}<br>🧑‍💼 ${x.selectedManagerName||'—'}<br>📱 Телефон менеджера: ${x.selectedManagerPhone||'—'}<br>🚐 ${x.selectedCar||'Автомобиль не указан'}<br>🎨 ${x.selectedCarColor||'Цвет не указан'}<br>🔢 Госномер: ${x.selectedCarPlate||'Не указан'}<br>📐 Габариты: ${x.selectedCarDimensions||'Не указаны'}<br>⚖️ Грузоподъёмность: ${x.selectedCarCapacity||'Не указана'} кг<br>💰 ${Number(x.selectedPrice||x.price||0).toLocaleString('ru-RU')} ₽</div></div>`:'';
-let offersHtml=related.length?'<h3>Предложения перевозчиков ('+related.length+')</h3>'+related.map(o=>`<div class="panel"><strong>🚛 ${o.driverName||'Перевозчик'}</strong><div class="meta">📞 ${o.driverPhone||'—'}<br>🧑‍💼 ${o.driverManagerName||'—'}<br>📱 Менеджер: ${o.driverManagerPhone||'—'}<br>🚐 ${o.driverCar||'Автомобиль не указан'}<br>🎨 ${o.driverCarColor||'Цвет не указан'}<br>🔢 Госномер: ${o.driverCarPlate||'Не указан'}<br>📐 Габариты: ${o.driverCarDimensions||'Не указаны'}<br>⚖️ Грузоподъёмность: ${o.driverCarCapacity||'Не указана'} кг<br>📦 ${o.cargo||x.cargo}</div><div class="price">${Number(o.price).toLocaleString('ru-RU')} ₽</div><span class="tag">${o.status}</span>${x.status==='Открыт'&&o.status==='На рассмотрении'?`<button class="primary full" onclick="chooseDriver(${x.id},${o.id})">Выбрать перевозчика</button>`:''}</div>`).join(''):'<div class="meta">Пока нет предложений перевозчиков.</div>';
-return `<div class="shipment"><div class="route">${x.origin} → ${x.destination}</div><div class="price">${Number(x.price||0).toLocaleString('ru-RU')} ₽</div><div class="meta">${x.cargo} · ${x.weight} кг<br>📅 Подача: ${x.pickupDate||'Не указана'} · 🕒 ${x.pickupTime||'Не указано'}<br>💳 ${x.paymentMethod||'Наличные'}<br>🧾 ${x.vat||'Без НДС'}${x.paymentDetails?'<br>📝 '+x.paymentDetails:''}</div><span class="status">${x.status}</span>${x.status==='Перевозчик выбран'||x.status==='Водитель завершил'?`<div class="panel"><strong>🤝 Перевозчик подтвердил заказ</strong><p class="note">Свяжитесь для согласования деталей.</p><a class="primary full" style="display:block;text-align:center;text-decoration:none" href="tel:${x.selectedPhone||''}">📞 Свяжитесь для согласования деталей</a></div>`:''}${chosen}${offersHtml}${x.status==='Водитель завершил'?`<button class="primary full" onclick="customerConfirmComplete(${x.id})">✅ Подтвердить завершение</button>`:''}${x.status==='Завершён'&&ordersView==='history'?customerRateDriverUI(x):''}${x.status==='Открыт'?`<button class="rolebtn full" onclick="editOrder(${x.id})">✏️ Редактировать заказ</button><button class="danger full" onclick="deleteOrder(${x.id})">🗑 Удалить заказ</button>`:''}</div>`;
+let offersHtml=related.length?'<h3>Предложения перевозчиков ('+related.length+')</h3>'+related.map(o=>`<div class="panel"><strong>🚛 ${o.driverName||'Перевозчик'}</strong><div class="meta">📞 ${o.driverPhone||'—'}<br>🧑‍💼 ${o.driverManagerName||'—'}<br>📱 Менеджер: ${o.driverManagerPhone||'—'}<br>🚐 ${o.driverCar||'Автомобиль не указан'}<br>🎨 ${o.driverCarColor||'Цвет не указан'}<br>🔢 Госномер: ${o.driverCarPlate||'Не указан'}<br>📐 Габариты: ${o.driverCarDimensions||'Не указаны'}<br>⚖️ Грузоподъёмность: ${o.driverCarCapacity||'Не указана'} кг<br>📦 ${o.cargo||x.cargo}</div><div class="price">${Number(o.price).toLocaleString('ru-RU')} ₽</div><span class="tag">${o.status}</span>${x.status==='Открыт'&&o.status==='На рассмотрении'?`<button class="primary full" onclick="chooseDriver('${String(x.id)}','${String(o.id)}')">Выбрать перевозчика</button>`:''}</div>`).join(''):'<div class="meta">Пока нет предложений перевозчиков.</div>';
+return `<div class="shipment"><div class="route">${x.origin} → ${x.destination}</div><div class="price">${Number(x.price||0).toLocaleString('ru-RU')} ₽</div><div class="meta">${x.cargo} · ${x.weight} кг<br>📅 Подача: ${x.pickupDate||'Не указана'} · 🕒 ${x.pickupTime||'Не указано'}<br>💳 ${x.paymentMethod||'Наличные'}<br>🧾 ${x.vat||'Без НДС'}${x.paymentDetails?'<br>📝 '+x.paymentDetails:''}</div><span class="status">${x.status}</span>${x.status==='Перевозчик выбран'||x.status==='Водитель завершил'?`<div class="panel"><strong>🤝 Перевозчик подтвердил заказ</strong><p class="note">Свяжитесь для согласования деталей.</p><a class="primary full" style="display:block;text-align:center;text-decoration:none" href="tel:${x.selectedPhone||''}">📞 Свяжитесь для согласования деталей</a></div>`:''}${chosen}${offersHtml}${x.status==='Водитель завершил'?`<button class="primary full" onclick="customerConfirmComplete('${String(x.id)}')">✅ Подтвердить завершение</button>`:''}${x.status==='Завершён'&&ordersView==='history'?customerRateDriverUI(x):''}${x.status==='Открыт'?`<button class="rolebtn full" onclick="editOrder('${String(x.id)}')">✏️ Редактировать заказ</button><button class="danger full" onclick="deleteOrder('${String(x.id)}')">🗑 Удалить заказ</button>`:''}</div>`;
 }).join('')
 : '<div class="empty">Заявок пока нет. Создайте первую перевозку.</div>';
 }
@@ -771,7 +833,7 @@ return `<div class="shipment"><div class="route">${x.origin} → ${x.destination
 function editOrder(id){
 if(role!=='customer'){alert('Редактировать заказы может только заказчик.');return;}
   const list=JSON.parse(localStorage.getItem('cm_orders')||'[]');
-  const x=list.find(o=>Number(o.id)===Number(id)&&String(o.customerPhone||'')===String(profile.phone||'')&&o.status==='Открыт');
+  const x=list.find(o=>String(o.id)===String(id)&&String(o.customerPhone||'')===String(profile.phone||'')&&o.status==='Открыт');
   if(!x){alert('Редактировать можно только свой открытый заказ.');return;}
   editingOrderId=id;
   const f=shipmentForm;
@@ -961,8 +1023,8 @@ profileCarDimensions.value=profile.carDimensions||'';
 profileCarCapacity.value=profile.carCapacity||'';
 }
 
-document.addEventListener("DOMContentLoaded", function(){checkRegistrationGate();setupRoleUI();});
-renderCatalog();
+document.addEventListener("DOMContentLoaded", function(){if(window.Telegram?.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}checkRegistrationGate();setupRoleUI();});
+document.addEventListener("visibilitychange", function(){if(!document.hidden && role==="driver" && document.getElementById("catalog")?.classList.contains("active")) renderCatalog();});
 
 // cargo-registration-v1
 let registrationRole = 'customer';
@@ -1131,5 +1193,6 @@ function importCargoBackup(event){
     <div id="regError" class="reg-error"></div>
   </div>
 </div>
-\n</body>
+
+</body>
 </html>
