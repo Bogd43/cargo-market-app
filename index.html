@@ -331,13 +331,21 @@ function setRole(r){
   setupRoleUI();
   openPage('home');
 }
-function switchRole(){
+async function switchRole(){
   const next=role==='customer'?'driver':'customer';
   const label=next==='driver'?'перевозчика':'заказчика';
-  const serverRole=profile.serverRole||profile.role;
-  const warn=(serverRole && serverRole!==next) ? '\n\n⚠️ Токен на сервере привязан к роли «'+(serverRole==='driver'?'перевозчик':'заказчик')+'». Для реальных заявок/откликов нажмите «Выйти» в Профиле.' : '';
-  if(!confirm('Переключиться в режим '+label+'?'+warn))return;
-  setRole(next);
+  if(!confirm('Переключиться в режим '+label+'?'))return;
+  try{
+    const result=await cargoApi('/api/me/role',{method:'POST',body:JSON.stringify({role:next})});
+    profile={...profile,role:result.role,serverRole:result.role};
+    localStorage.setItem('cm_profile',JSON.stringify(profile));
+    localStorage.setItem('cm_role',next);
+    role=next;
+    setupRoleUI();
+    openPage('home');
+  }catch(err){
+    alert('Не удалось изменить серверную роль: '+(err.message||'ошибка'));
+  }
 }
 function logoutAccount(){
   if(!confirm('Выйти из аккаунта и зарегистрироваться заново?'))return;
