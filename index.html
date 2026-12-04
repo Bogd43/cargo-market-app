@@ -748,7 +748,33 @@ if(role!=='customer'){alert('Оценивать водителя может то
 
 function setOrdersView(view){if(!['active','history'].includes(view)){return;}ordersView=view;renderOrders();}
 
-function renderOrders(){
+async function renderOrders(){
+try{
+ if(role==='driver'){
+  const serverOffers=await cargoApi('/api/offers');
+  const mapped=(serverOffers||[]).map(o=>({
+   id:o.id,shipmentId:o.shipment_id,route:'Заявка '+o.shipment_id,cargo:o.message||'Отклик на груз',
+   price:Number(o.price),driverName:profile.name||'Водитель',driverPhone:profile.phone||'',
+   status:o.status==='accepted'?'Выбран':o.status==='rejected'?'Отклонён':o.status==='withdrawn'?'Отозван':'На рассмотрении'
+  }));
+  localStorage.setItem('cm_offers',JSON.stringify(mapped));
+ }else{
+  const localOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  for(const ord of localOrders.filter(o=>o.serverId||o.id)){
+   try{
+    const srv=await cargoApi('/api/offers?shipment_id='+encodeURIComponent(ord.serverId||ord.id));
+    const mapped=(srv||[]).map(o=>({
+     id:o.id,shipmentId:ord.id,route:ord.origin+' → '+ord.destination,cargo:ord.cargo,
+     price:Number(o.price),driverName:o.driver_name,driverPhone:o.driver_phone,driverCar:o.vehicle||'',
+     status:o.status==='accepted'?'Выбран':o.status==='rejected'?'Отклонён':o.status==='withdrawn'?'Отозван':'На рассмотрении'
+    }));
+    const all=JSON.parse(localStorage.getItem('cm_offers')||'[]').filter(o=>String(o.shipmentId)!==String(ord.id));
+    localStorage.setItem('cm_offers',JSON.stringify(all.concat(mapped)));
+   }catch(fetchOffersErr){console.warn('Offers fetch:',fetchOffersErr);}
+  }
+ }
+}catch(syncErr){console.warn('Server offer sync:',syncErr);}
+
 myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
 let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
 driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');customerRatings=JSON.parse(localStorage.getItem('cm_customer_ratings')||'[]');
