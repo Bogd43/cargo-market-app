@@ -1,0 +1,1199 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#101b2d">
+<title>Cargo Market</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#101b2d;--card:#1b2a3e;--card2:#203653;--line:#2c405a;--orange:#ff891e;--text:#f6f8fc;--muted:#9eafc4;--green:#42c98b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+button,input,select,textarea{font:inherit}
+button{cursor:pointer}
+.app{max-width:500px;margin:auto;padding:20px 18px 100px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px}
+.logo{font-size:27px;font-weight:900;letter-spacing:-1px}
+.logo span{color:var(--orange)}
+.avatar{width:54px;height:54px;border-radius:50%;background:#263b56;display:grid;place-items:center;font-size:28px;border:1px solid var(--line)}
+.welcome{color:#263b56;font-weight:700}
+h1{font-size:38px;line-height:1.12;letter-spacing:-1.5px;margin:12px 0 24px}
+h2{font-size:23px;margin:28px 0 16px}
+.hero{background:linear-gradient(140deg,#213c5d,#17283e);border:1px solid #365273;border-radius:28px;padding:26px 22px;position:relative;overflow:hidden;margin-bottom:28px}
+.hero h2{font-size:28px;line-height:1.15;margin:0 0 12px;max-width:290px}
+.hero p{font-size:17px;color:#c0cee0;line-height:1.5;max-width:260px}
+.truck{position:absolute;right:16px;bottom:16px;font-size:70px;opacity:.65}
+.primary{border:0;background:var(--orange);color:#142237;font-weight:800;padding:16px 22px;border-radius:17px}
+.primary:active{transform:scale(.98)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 16px;min-height:145px;text-align:left;color:white}
+.tile .emoji{font-size:30px;margin-bottom:12px}
+.tile strong{display:block;font-size:17px;margin-bottom:7px}
+.tile small{color:var(--muted);font-size:14px}
+.feature{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:17px;margin:12px 0;display:flex;gap:15px}
+.feature .emoji{font-size:27px}
+.feature strong{display:block;margin-bottom:5px}
+.feature small{color:var(--muted)}
+.page{display:none}
+.page.active{display:block}
+.back{border:0;background:transparent;color:var(--muted);padding:8px 0;font-size:16px}
+.panel{background:var(--card);border:1px solid var(--line);padding:18px;border-radius:22px;margin:14px 0}
+label{display:block;color:var(--muted);font-size:13px;margin:14px 0 6px}
+input,select,textarea{width:100%;background:#101b2d;color:white;border:1px solid var(--line);border-radius:12px;padding:13px;outline:none}
+textarea{min-height:75px;resize:vertical}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.full{width:100%;margin-top:18px}
+.shipment{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}
+.route{font-size:17px;font-weight:800;margin-bottom:10px}
+.price{font-size:24px;color:var(--orange);font-weight:900}
+.meta{color:var(--muted);font-size:14px;line-height:1.7;margin:10px 0}
+.tag{display:inline-block;background:#263b56;padding:6px 10px;border-radius:20px;color:#bfd0e4;font-size:12px;margin:3px}
+.status{color:var(--green);font-weight:700;font-size:13px}
+.empty{text-align:center;color:var(--muted);padding:40px 10px}
+.nav{position:fixed;bottom:0;left:0;right:0;background:rgba(16,27,45,.97);border-top:1px solid var(--line);display:flex;justify-content:center;z-index:10}
+.navinner{width:100%;max-width:500px;display:grid;grid-template-columns:repeat(4,1fr)}
+.nav button{background:none;border:0;color:var(--muted);padding:12px 4px 15px;font-size:12px}
+.nav button span{display:block;font-size:23px;margin-bottom:4px}
+.nav button.active{color:var(--orange)}
+.note{font-size:12px;color:var(--muted);line-height:1.5;margin-top:15px}
+.rolebtn{width:100%;background:var(--card2);border:1px solid var(--line);color:white;padding:18px;border-radius:16px;text-align:left;margin:8px 0}
+.rolebtn strong{display:block;font-size:18px;margin-bottom:5px}
+@media(min-width:450px){h1{font-size:42px}}
+
+/* cargo-registration-v1 */
+#registrationGate{position:fixed;inset:0;z-index:99999;background:#f4f7fb;display:flex;align-items:center;justify-content:center;padding:20px;overflow:auto}
+#registrationGate .reg-card{width:100%;max-width:440px;background:#fff;border-radius:24px;padding:28px;box-shadow:0 12px 45px rgba(0,0,0,.12)}
+#registrationGate h2{margin:0 0 8px;font-size:26px;color:#000}
+#registrationGate p{color:#667085;margin:0 0 22px}
+#registrationGate label{display:block;font-weight:600;margin:14px 0 7px}
+#registrationGate input{width:100%;box-sizing:border-box;padding:13px;border:1px solid #d0d5dd;border-radius:12px;font-size:16px}
+#registrationGate .reg-roles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#registrationGate .reg-role{padding:14px;border:2px solid #d0d5dd;border-radius:12px;text-align:center;cursor:pointer;color:#000 !important;font-weight:700}
+#registrationGate .reg-role.selected{border-color:#2563eb;background:#eff6ff}
+#registrationGate button{width:100%;margin-top:20px;padding:15px;border:0;border-radius:12px;background:#2563eb;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+#registrationGate .reg-error{color:#dc2626;margin-top:12px}
+
+.danger{background:#d64545;color:#fff;border:0;border-radius:12px;padding:12px;margin-top:8px;width:100%;font-weight:700}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+<div class="logo">CARGO <span>MARKET</span></div>
+<div class="avatar" onclick="openPage('profile')">👤</div>
+</header>
+
+<section id="home" class="page active">
+<div id="roleHomeContent"></div>
+</section>
+
+<section id="actions" class="page">
+<button class="back" onclick="openPage('home')">← Главная</button>
+<h1>Начать работу</h1>
+<p class="welcome">Выберите, чем хотите заниматься</p>
+<button class="rolebtn" onclick="setRole('customer')"><strong>📦 Я заказчик</strong>Мне нужно перевезти груз</button>
+<button class="rolebtn" onclick="setRole('driver')"><strong>🚛 Я перевозчик</strong>Я ищу грузы и заказы</button>
+</section>
+
+<section id="form" class="page">
+<button class="back" onclick="openPage('home')">← Назад</button>
+<h1>Новая перевозка</h1>
+<form id="shipmentForm" class="panel"><input type="hidden" name="editingOrderId" id="editingOrderId">
+<label>Откуда</label><input name="origin" required placeholder="Москва, адрес">
+<label>Куда</label><input name="destination" required placeholder="Город и адрес доставки">
+<div class="row">
+<div><label>Вес, кг</label><input name="weight" type="number" min="1" required placeholder="Например 300"></div>
+<div><label>Расстояние, км</label><input name="distance" type="number" min="1" placeholder="100"></div>
+</div>
+<div class="row">
+<div><label>Длина, см</label><input name="length" type="number" placeholder="120"></div>
+<div><label>Ширина, см</label><input name="width" type="number" placeholder="80"></div>
+</div>
+<div class="row">
+<div><label>Высота, см</label><input name="height" type="number" placeholder="100"></div>
+<div><label>Паллеты</label><input name="pallets" type="number" min="0" placeholder="0"></div>
+</div>
+<label>Тип кузова</label>
+<select name="body"><option>Фургон</option><option>Тент</option><option>Изотерм</option><option>Рефрижератор</option><option>Бортовой</option></select>
+<label>Тип загрузки</label>
+<select name="load"><option>Отдельная машина</option><option>Попутный груз</option></select>
+<div class="row"><div><label>📅 Дата подачи машины</label><input name="pickupDate" type="date" required></div><div><label>🕒 Время подачи</label><input name="pickupTime" type="time" required></div></div>
+<label>Что перевозим?</label><input name="cargo" required placeholder="Название груза">
+<label>Предлагаемая цена, ₽</label><input name="price" type="number" min="0" placeholder="Например 5000">
+<label>Способ оплаты</label>
+<select name="paymentMethod">
+<option value="Наличные">Наличные</option>
+<option value="Перевод на карту">Перевод на карту</option>
+<option value="Перевод на банковский счёт">Перевод на банковский счёт</option>
+<option value="Безналичный расчёт">Безналичный расчёт</option>
+</select>
+
+<label>НДС</label>
+<select name="vat">
+<option value="Без НДС">Без НДС</option>
+<option value="НДС включён в стоимость">НДС включён в стоимость</option>
+<option value="НДС начисляется отдельно">НДС начисляется отдельно</option>
+</select>
+
+<label>Дополнительные условия оплаты</label>
+<input name="paymentDetails" placeholder="Например, оплата после доставки">
+
+<button class="primary full" type="submit">Опубликовать заявку</button>
+</form>
+<p class="note">Новые заявки сохраняются на тестовом сервере Cargo Mini App.</p>
+
+
+</section>
+
+
+<section id="calculator" class="page">
+<button class="back" onclick="openPage('orders')">← Кабинет</button>
+<h1>🧮 Калькулятор перевозки</h1>
+<p class="welcome">Предварительный расчёт стоимости</p>
+
+<div class="panel">
+<label>Откуда</label>
+<input id="calcOrigin" type="text" placeholder="Адрес загрузки">
+
+<label>Куда</label>
+<input id="calcDestination" type="text" placeholder="Адрес доставки">
+
+<label>Описание груза</label>
+<input id="calcCargo" type="text" placeholder="Например: мебель, коробки">
+
+<label>Вес груза, кг</label>
+<input id="calcWeight" type="number" min="1" placeholder="300">
+
+<div class="row">
+<div>
+<label>Длина, см</label>
+<input id="calcLength" type="number" min="1" placeholder="120">
+</div>
+<div>
+<label>Ширина, см</label>
+<input id="calcWidth" type="number" min="1" placeholder="80">
+</div>
+</div>
+
+<div class="row">
+<div>
+<label>Высота, см</label>
+<input id="calcHeight" type="number" min="1" placeholder="100">
+</div>
+<div>
+<label>Количество палет</label>
+<input id="calcPallets" type="number" min="0" value="0">
+</div>
+</div>
+
+<label>Расстояние, км</label>
+<input id="calcDistance" type="number" min="1" placeholder="Введите километраж">
+
+<div class="row"><div><label>📅 Дата подачи</label><input id="calcPickupDate" type="date" required></div><div><label>🕒 Время подачи</label><input id="calcPickupTime" type="time" required></div></div>
+
+<label>Количество грузчиков</label>
+<select id="calcLoaders">
+<option value="0">Без грузчиков</option>
+<option value="1">1 грузчик</option>
+<option value="2">2 грузчика</option>
+</select>
+
+<label>Время работы грузчиков, часов</label>
+<input id="calcLoaderHours" type="number" min="1" value="1">
+
+<label>Дополнительные услуги</label>
+<div class="feature">
+<label><input id="calcLoading" type="checkbox"> Погрузка</label>
+</div>
+<div class="feature">
+<label><input id="calcUnloading" type="checkbox"> Разгрузка</label>
+</div>
+
+<button class="primary full" onclick="calculatePrice()">🧮 Рассчитать стоимость</button>
+
+<div id="calcResult" class="panel" style="display:none;margin-top:15px"></div>
+
+<button id="calcCreateButton" class="primary full" style="display:none" onclick="createShipmentFromCalc()">
+📦 Создать заявку с этими параметрами
+</button>
+</div>
+</section>
+<section id="catalog" class="page">
+<button class="back" onclick="openPage('home')">← Главная</button>
+<h1>Каталог грузов</h1>
+<p class="welcome">Поиск подходящих грузов</p>
+<div class="panel">
+<label>Откуда</label><input id="filterOrigin" placeholder="Город отправления">
+<label>Куда</label><input id="filterDestination" placeholder="Город назначения">
+<div class="row">
+<div><label>Максимальный вес, кг</label><input id="filterWeight" type="number" placeholder="Без ограничения"></div>
+<div><label>Сортировка</label>
+<select id="filterSort"><option value="default">По умолчанию</option><option value="price">Сначала дешевле</option><option value="priceDesc">Сначала дороже</option><option value="weight">По весу</option></select></div>
+</div>
+<button class="primary full" onclick="renderCatalog()">🔎 Найти / обновить грузы</button>
+<button class="rolebtn" onclick="clearFilters()">Сбросить фильтры</button>
+<div id="catalogSyncStatus" class="note" style="margin-top:10px"></div>
+</div>
+<div id="catalogList"></div>
+</section>
+
+<section id="orders" class="page">
+<button class="back" onclick="openPage('home')">← Главная</button>
+<h1 id="ordersTitle">Мои заявки</h1>
+<div id="accountInfo" class="panel"></div>
+<div class="panel" style="display:flex;gap:10px"><button class="primary" onclick="setOrdersView('active')">📦 Активные</button><button class="rolebtn" onclick="setOrdersView('history')">📚 История</button></div>
+<div id="ordersList"></div>
+</section>
+
+<section id="profile" class="page">
+<button class="back" onclick="openPage('home')">← Главная</button>
+<h1>Мой профиль</h1>
+<div class="panel">
+<div style="font-size:50px;text-align:center">👤</div>
+<label>Ваше имя</label><input id="profileName" placeholder="Введите имя">
+<label>Телефон</label><input id="profilePhone" placeholder="+7">
+
+<h3>🧑‍💼 Менеджер для экстренной связи</h3>
+<label>Имя менеджера</label><input id="profileManagerName" placeholder="Имя менеджера">
+<label>Телефон менеджера</label><input id="profileManagerPhone" placeholder="+7">
+
+<h3>🚐 Данные автомобиля (для перевозчика)</h3>
+<label>Марка и модель</label><input id="profileCar" placeholder="Например, Mercedes-Benz Vito">
+<label>Цвет автомобиля</label><input id="profileCarColor" placeholder="Например, чёрный">
+<label>Государственный номер</label><input id="profileCarPlate" placeholder="А123АА777">
+<label>Габариты автомобиля (Д × Ш × В, см)</label><input id="profileCarDimensions" placeholder="250 × 125 × 123">
+<label>Грузоподъёмность (кг)</label><input id="profileCarCapacity" type="number" placeholder="800">
+
+<label>Ваша роль</label><select id="profileRole"><option value="customer">Заказчик</option><option value="driver">Перевозчик</option></select>
+<div id="customerReputation" class="panel" style="margin-top:15px">
+<h3>⭐ Репутация заказчика</h3>
+<div id="customerRatingSummary">Рейтинг пока отсутствует</div>
+<div id="customerRatingReviews"></div>
+</div>
+<div id="driverReputation" class="panel" style="margin-top:15px;display:none"><h3>⭐ Репутация перевозчика</h3><div id="driverRatingSummary"></div><div id="driverRatingReviews"></div></div>
+
+<div class="panel" style="margin-top:16px"><h3>💾 Резервная копия данных</h3><p class="meta">Сохраните профили, заказы, отклики и оценки в файл. Восстановление заменит текущие данные Cargo Mini App.</p><button class="primary full" onclick="exportCargoBackup()">⬇️ Сохранить резервную копию</button><button class="rolebtn full" onclick="document.getElementById('backupImportFile').click()">📥 Восстановить из файла</button><input id="backupImportFile" type="file" accept="application/json,.json" style="display:none" onchange="importCargoBackup(event)"></div>
+<button class="primary full" onclick="saveProfile()">Сохранить профиль</button>
+<button class="rolebtn" onclick="switchRole()">🔄 Переключить роль (локально)</button>
+<button class="danger" onclick="logoutAccount()">🚪 Выйти и войти под другим аккаунтом</button>
+<p class="note" style="text-align:center">Cargo Market Mini App · v2.2 (API sync)</p>
+</div>
+</section>
+</div>
+
+<div class="nav">
+<div class="navinner">
+<button class="active" data-page="home" onclick="openPage('home')"><span>🏠</span>Главная</button>
+<button data-page="catalog" onclick="openPage('catalog')"><span>🔎</span>Каталог</button>
+<button data-page="orders" onclick="openPage('orders')"><span>📋</span><label id="navOrdersLabel">Заказы</label></button>
+<button data-page="profile" onclick="openPage('profile')"><span>👤</span>Профиль</button>
+</div>
+</div>
+
+<script>
+const demo=[
+{id:1,origin:'Москва',destination:'Химки',cargo:'Коробки с товаром',weight:250,distance:25,price:3500,body:'Фургон',status:'Открыт'},
+{id:2,origin:'Москва',destination:'Подольск',cargo:'Мебель',weight:500,distance:40,price:6000,body:'Фургон',status:'Открыт'},
+{id:3,origin:'Люберцы',destination:'Тула',cargo:'Строительные материалы',weight:700,distance:180,price:9500,body:'Тент',status:'Открыт'},
+{id:4,origin:'Москва',destination:'Калуга',cargo:'Паллетированный груз',weight:800,distance:190,price:12000,body:'Фургон',status:'Открыт'}
+];
+let myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+let role=localStorage.getItem('cm_role')||'customer';
+let profile=JSON.parse(localStorage.getItem('cm_profile')||'{}');
+let ordersView='active';
+let editingOrderId=null;
+let customerRatings=JSON.parse(localStorage.getItem('cm_customer_ratings')||'[]');
+let driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');
+let serverCatalogOrders=[];
+function openPage(id){
+  // Ограничиваем страницы в соответствии с текущей ролью.
+  if(role==='customer' && (id==='catalog' || id==='actions')) id='home';
+  if(role==='driver' && (id==='form' || id==='calculator' || id==='actions')) id='home';
+  if(id==='actions') id='home';
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  const page=document.getElementById(id);
+  if(!page)return;
+  page.classList.add('active');
+  document.querySelectorAll('.nav button').forEach(b=>b.classList.toggle('active',b.dataset.page===id));
+  if(id==='catalog' && role==='driver')renderCatalog();
+  if(id==='orders')renderOrders();
+  if(id==='profile'){loadProfile();profile=JSON.parse(localStorage.getItem('cm_profile')||'{}');renderCustomerReputation();renderDriverReputation();}
+  window.scrollTo(0,0);
+}
+function setRole(r){
+  role=r;
+  localStorage.setItem('cm_role',r);
+  profile=JSON.parse(localStorage.getItem('cm_profile')||'{}');
+  profile.role=r;
+  localStorage.setItem('cm_profile',JSON.stringify(profile));
+  setupRoleUI();
+  openPage('home');
+}
+function switchRole(){
+  const next=role==='customer'?'driver':'customer';
+  const label=next==='driver'?'перевозчика':'заказчика';
+  const serverRole=profile.serverRole||profile.role;
+  const warn=(serverRole && serverRole!==next) ? '\n\n⚠️ Токен на сервере привязан к роли «'+(serverRole==='driver'?'перевозчик':'заказчик')+'». Для реальных заявок/откликов нажмите «Выйти» в Профиле.' : '';
+  if(!confirm('Переключиться в режим '+label+'?'+warn))return;
+  setRole(next);
+}
+function logoutAccount(){
+  if(!confirm('Выйти из аккаунта и зарегистрироваться заново?'))return;
+  localStorage.removeItem('cm_token');
+  localStorage.removeItem('cm_role');
+  localStorage.removeItem('cm_profile');
+  profile={}; role='customer'; serverCatalogOrders=[];
+  document.getElementById('registrationGate').style.display='flex';
+}
+function setupRoleUI(){
+  const home=document.getElementById('roleHomeContent');
+  if(home){
+    if(role==='customer'){
+      home.innerHTML=`<div class="welcome">Добро пожаловать, ${profile.name||'заказчик'}!</div><h1>Нужна перевозка?</h1><div class="hero"><h2>Создайте заявку на груз</h2><p>Получайте предложения от перевозчиков и выбирайте подходящего.</p><button class="primary" onclick="openPage('form')">＋ Создать заявку</button><div class="truck">📦</div></div><h2>Ваши действия</h2><div class="grid"><button class="tile" onclick="openPage('form')"><div class="emoji">📦</div><strong>Заказать перевозку</strong><small>Создать новую заявку</small></button><button class="tile" onclick="openPage('orders')"><div class="emoji">📋</div><strong>Мои заказы</strong><small>Активные и завершённые</small></button><button class="tile" onclick="openPage('calculator')"><div class="emoji">🧮</div><strong>Калькулятор</strong><small>Предварительная стоимость</small></button><button class="tile" onclick="openPage('profile')"><div class="emoji">👤</div><strong>Мой профиль</strong><small>Контакты и репутация</small></button></div>`;
+    }else{
+      home.innerHTML=`<div class="welcome">Добро пожаловать, ${profile.name||'перевозчик'}!</div><h1>Найдите подходящий груз.</h1><div class="hero"><h2>Работа для вашего автомобиля</h2><p>Просматривайте заявки и отправляйте предложения заказчикам.</p><button class="primary" onclick="openPage('catalog')">🔎 Открыть каталог</button><div class="truck">🚚</div></div><h2>Ваши действия</h2><div class="grid"><button class="tile" onclick="openPage('catalog')"><div class="emoji">🔎</div><strong>Найти груз</strong><small>Каталог доступных заявок</small></button><button class="tile" onclick="openPage('orders')"><div class="emoji">🚛</div><strong>Мои перевозки</strong><small>Отклики и история</small></button><button class="tile" onclick="openPage('profile')"><div class="emoji">👤</div><strong>Мой профиль</strong><small>Контакты и автомобиль</small></button></div>`;
+    }
+  }
+  const catalogNav=document.querySelector('[data-page="catalog"]');
+  if(catalogNav)catalogNav.style.display=role==='driver'?'':'none';
+  const ordersLabel=document.getElementById('navOrdersLabel');
+  if(ordersLabel)ordersLabel.textContent=role==='driver'?'Мои перевозки':'Мои заказы';
+  const roleSelect=document.getElementById('profileRole');
+  if(roleSelect){roleSelect.value=role;roleSelect.disabled=true;roleSelect.title='Роль меняется кнопкой ниже';}
+  const switchButton=document.querySelector('#profile .rolebtn[onclick*="actions"]');
+  if(switchButton){switchButton.setAttribute('onclick','switchRole()');switchButton.textContent='🔄 Переключить роль';}
+  const carFields=['profileCar','profileCarColor','profileCarPlate','profileCarDimensions','profileCarCapacity'];
+  carFields.forEach(id=>{const el=document.getElementById(id);if(el){const label=el.previousElementSibling;if(label&&label.tagName==='LABEL')label.style.display=role==='driver'?'':'none';el.style.display=role==='driver'?'':'none';}});
+  const reputation=document.getElementById('customerReputation');
+  if(reputation)reputation.style.display=role==='customer'?'':'none';
+  const managerFields=['profileManagerName','profileManagerPhone'];
+  managerFields.forEach(id=>{const el=document.getElementById(id);if(el){const label=el.previousElementSibling;if(label&&label.tagName==='LABEL')label.style.display='';el.style.display='';}});
+}
+
+function calculatePrice(){
+  const weight = Number(document.getElementById('calcWeight').value);
+  const length = Number(document.getElementById('calcLength').value);
+  const width = Number(document.getElementById('calcWidth').value);
+  const height = Number(document.getElementById('calcHeight').value);
+  const pallets = Number(document.getElementById('calcPallets').value || 0);
+  const distance = Number(document.getElementById('calcDistance').value);
+  const loaders = Number(document.getElementById('calcLoaders').value);
+  const loaderHours = Number(document.getElementById('calcLoaderHours').value);
+  const loading = document.getElementById('calcLoading').checked;
+  const unloading = document.getElementById('calcUnloading').checked;
+
+  if(!weight || !length || !width || !height || !distance ||
+     weight<=0 || length<=0 || width<=0 || height<=0 || distance<=0){
+    alert('Заполните вес, размеры и расстояние корректными значениями.');
+    return;
+  }
+
+  if(loaders>0 && (!loaderHours || loaderHours<=0)){
+    alert('Укажите корректное время работы грузчиков.');
+    return;
+  }
+
+  const volume = length*width*height/1000000;
+  const routeCost = Math.max(1500,distance*150);
+  const loaderCost = loaders*loaderHours*1000;
+  const serviceCost = (loading?500:0)+(unloading?500:0);
+  const total = routeCost+loaderCost+serviceCost;
+
+  const warnings=[];
+  if(weight>800) warnings.push('Вес превышает 800 кг.');
+  if(volume>5) warnings.push('Объём превышает 5 м³.');
+  if(length>250) warnings.push('Длина превышает 250 см.');
+  if(width>125) warnings.push('Ширина превышает 125 см.');
+  if(height>123) warnings.push('Высота превышает 123 см.');
+  if(pallets>2) warnings.push('Количество палет превышает 2.');
+
+  const result=document.getElementById('calcResult');
+  result.style.display='block';
+  result.innerHTML=
+    '<h3>Расчёт стоимости</h3>'+
+    '<div class="meta">Маршрут: '+distance+' км</div>'+
+    '<div class="meta">Объём: '+volume.toFixed(2)+' м³</div>'+
+    '<div class="meta">Перевозка: '+routeCost.toLocaleString('ru-RU')+' ₽</div>'+
+    '<div class="meta">Грузчики: '+loaderCost.toLocaleString('ru-RU')+' ₽</div>'+
+    '<div class="meta">Дополнительные услуги: '+serviceCost.toLocaleString('ru-RU')+' ₽</div>'+
+    '<h2 class="price">Итого: '+total.toLocaleString('ru-RU')+' ₽</h2>'+
+    (warnings.length?
+      '<div class="feature" style="color:#ffb454"><strong>⚠️ Проверка вместимости:</strong><br>'+warnings.join('<br>')+'</div>':
+      '<div class="feature"><strong>✅ Параметры в пределах вместимости Vito</strong></div>')+
+    '<div class="meta">Предварительная оценка. Итоговая цена может уточняться.</div>';
+
+  document.getElementById('calcCreateButton').style.display='block';
+  window.calcData={
+    weight,length,width,height,pallets,distance,loaders,loaderHours,
+    loading,unloading,total,volume
+  };
+}
+
+
+const CARGO_API = "https://cargo-mini-app-api-sandbox.lolololovsjshhh.workers.dev";
+let catalogRequestSeq = 0;
+function extractShipmentsArray(p){
+  if(Array.isArray(p)) return p;
+  if(Array.isArray(p?.shipments)) return p.shipments;
+  if(Array.isArray(p?.results)) return p.results;
+  if(Array.isArray(p?.data)) return p.data;
+  return [];
+}
+async function cargoApi(path, options={}) {
+  const { optionalAuth=false, skipAuth=false, ...fetchOptions } = options;
+  const method = String(fetchOptions.method || 'GET').toUpperCase();
+  const token = localStorage.getItem('cm_token');
+  if (!token && !optionalAuth && !skipAuth) {
+    throw new Error('Сессия не найдена. Откройте «Профиль» → «Выйти» и войдите заново.');
+  }
+  const headers = {...(fetchOptions.headers||{})};
+  if (token && !skipAuth) headers['Authorization'] = 'Bearer ' + token;
+  if (fetchOptions.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+  let url = CARGO_API + path;
+  if (method === 'GET') url += (url.includes('?') ? '&' : '?') + '_t=' + Date.now();
+  const reqInit = {...fetchOptions, method};
+  if (Object.keys(headers).length > 0) reqInit.headers = headers;
+  const response = await fetch(url, reqInit);
+  const result = await response.json().catch(()=>({}));
+  if (!response.ok) {
+    const err = new Error(result.error || 'Ошибка сервера ('+response.status+').');
+    err.status = response.status;
+    throw err;
+  }
+  return result;
+}
+function cargoServerDescription(data) {
+  return 'CARGO_META:'+JSON.stringify({
+    weight:data.weight, distance:data.distance, length:data.length, width:data.width,
+    height:data.height, pallets:data.pallets, body:data.body, load:data.load,
+    paymentMethod:data.paymentMethod, vat:data.vat, paymentDetails:data.paymentDetails,
+    customerManagerName:data.customerManagerName, customerManagerPhone:data.customerManagerPhone
+  })+'\n'+(data.cargo||'');
+}
+function cargoLocalOrder(server, data) {
+  return {
+    ...data, id:server.id, serverId:server.id, status:'Открыт',
+    createdAt:Date.now(), customerId:profile.id||null
+  };
+}
+
+async function createShipmentFromCalc(){
+  if(!window.calcData){
+    alert('Сначала рассчитайте стоимость.');
+    return;
+  }
+
+  const origin=document.getElementById('calcOrigin').value.trim();
+  const destination=document.getElementById('calcDestination').value.trim();
+  const cargo=document.getElementById('calcCargo').value.trim();
+  const pickupDate=document.getElementById('calcPickupDate').value;
+  const pickupTime=document.getElementById('calcPickupTime').value;
+
+  if(!origin || !destination || !cargo || !pickupDate || !pickupTime){
+    alert('Укажите адреса, описание груза, дату и время подачи.');
+    return;
+  }
+
+  const d=window.calcData;
+  const cargoDescription=
+    cargo+
+    (d.loaders?' | Грузчики: '+d.loaders+' × '+d.loaderHours+' ч':'')+
+    (d.loading?' | Погрузка':'')+
+    (d.unloading?' | Разгрузка':'');
+
+  const data={
+    origin,destination,weight:Number(d.weight),distance:Number(d.distance),
+    length:d.length,width:d.width,height:d.height,pallets:d.pallets,
+    body:'Фургон',load:'Отдельная машина',cargo:cargoDescription,
+    price:Number(d.total),pickupDate,pickupTime,paymentMethod:'Наличные',vat:'Без НДС',paymentDetails:'',
+    customerName:profile.name||'',customerPhone:profile.phone||'',
+    customerManagerName:profile.managerName||'',customerManagerPhone:profile.managerPhone||''
+  };
+  try {
+    const server=await cargoApi('/api/shipments',{method:'POST',body:JSON.stringify({
+      title:data.cargo, description:cargoServerDescription(data),
+      pickup_address:data.origin, delivery_address:data.destination,
+      pickup_date:data.pickupDate, pickup_time:data.pickupTime,
+      cargo_dimensions:[data.length,data.width,data.height].filter(Boolean).join('×'),
+      price_hint:data.price
+    })});
+    const orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+    const order=cargoLocalOrder(server,data);
+    orders.unshift(order); localStorage.setItem('cm_orders',JSON.stringify(orders)); myOrders=orders;
+    alert('Заявка сохранена на сервере. Номер: '+server.id);
+    openPage('orders');
+  } catch(err) {
+    console.error('Create shipment failed:',err);
+    alert('Не удалось опубликовать заявку на сервере: '+err.message);
+  }
+}
+
+async function renderCatalog(){
+  const list=document.getElementById('catalogList');
+  const statusEl=document.getElementById('catalogSyncStatus');
+  if(!list)return;
+  const reqId=++catalogRequestSeq;
+  list.innerHTML='<div class="empty">Загружаем заявки с сервера…</div>';
+  myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  let serverOrders=[]; let loadError='';
+  try{
+    let shipments=[];
+    try {
+      shipments=extractShipmentsArray(await cargoApi('/api/shipments',{skipAuth:true}));
+    } catch(pubErr) {
+      if(localStorage.getItem('cm_token')){
+        shipments=extractShipmentsArray(await cargoApi('/api/shipments',{optionalAuth:true}));
+      } else { throw pubErr; }
+    }
+    if(shipments.length===0 && localStorage.getItem('cm_token')){
+      try{
+        const authArr=extractShipmentsArray(await cargoApi('/api/shipments',{optionalAuth:true}));
+        if(authArr.length>0) shipments=authArr;
+      }catch(_){}
+    }
+    serverOrders=shipments.map(row=>{
+      let meta={};
+      const raw=String(row.description||'');
+      let cargo=raw;
+      if(raw.startsWith('CARGO_META:')){
+        const rest=raw.slice(11);
+        const m=rest.match(/^(.*?)(?:\\n|\r?\n)([\s\S]*)$/);
+        try{ meta=JSON.parse(m?m[1]:rest); cargo=m?m[2]:''; }catch(_){}
+      }
+      cargo=String(cargo||'').replace(/^(?:\\n|\r?\n)+/,'').trim()||row.title||'Груз';
+      const st=String(row.status||'open').toLowerCase();
+      return {
+        id:row.id, serverId:row.id, isServer:true,
+        origin:row.pickup_address||'', destination:row.delivery_address||'', cargo,
+        weight:Number(meta.weight||0), distance:Number(meta.distance||0),
+        length:meta.length, width:meta.width, height:meta.height,
+        pallets:meta.pallets, body:meta.body||'Фургон',
+        price:Number(row.price_hint||0), pickupDate:row.pickup_date||'',
+        pickupTime:row.pickup_time||'', paymentMethod:meta.paymentMethod||'Наличные',
+        vat:meta.vat||'Без НДС', paymentDetails:meta.paymentDetails||'',
+        status:(st==='open'||st==='new'||st==='открыт')?'Открыт':row.status
+      };
+    }).filter(x=>x.status==='Открыт');
+  }catch(err){
+    console.error('Driver catalog API failed:',err);
+    loadError=err.message||'Не удалось загрузить заявки с сервера.';
+  }
+  if(reqId!==catalogRequestSeq)return;
+  serverCatalogOrders=serverOrders;
+  const localOrders=myOrders.filter(x=>x.status==='Открыт'&&!x.serverId);
+  const origin=(document.getElementById('filterOrigin')?.value||'').trim().toLowerCase();
+  const destination=(document.getElementById('filterDestination')?.value||'').trim().toLowerCase();
+  const maxWeight=Number(document.getElementById('filterWeight')?.value||0);
+  const sort=document.getElementById('filterSort')?.value||'default';
+  const filt=arr=>{
+    let r=arr.filter(x=>(!origin||String(x.origin||'').toLowerCase().includes(origin))&&(!destination||String(x.destination||'').toLowerCase().includes(destination))&&(!maxWeight||!Number(x.weight)||Number(x.weight)<=maxWeight));
+    if(sort==='price')r.sort((a,b)=>Number(a.price)-Number(b.price));
+    if(sort==='priceDesc')r.sort((a,b)=>Number(b.price)-Number(a.price));
+    if(sort==='weight')r.sort((a,b)=>Number(a.weight)-Number(b.weight));
+    return r;
+  };
+  const live=filt([...serverOrders,...localOrders]);
+  const demos=filt(demo);
+  if(statusEl){
+    const t=new Date().toLocaleTimeString('ru-RU');
+    statusEl.textContent=loadError?'⚠️ Ошибка ('+t+'): '+loadError:'✅ Сервер: '+serverOrders.length+' открытых заявок · '+t;
+  }
+  const card=(x,isDemo)=>'<div class="shipment" style="'+(x.isServer?'border-color:#ff891e':'')+'">'+
+    '<div class="route">📍 '+x.origin+' → '+x.destination+'</div>'+
+    '<div class="price">'+Number(x.price||0).toLocaleString('ru-RU')+' ₽</div>'+
+    '<div class="meta">📦 '+x.cargo+'<br>📅 Подача: '+(x.pickupDate||'Не указана')+' · 🕒 '+(x.pickupTime||'Не указано')+'<br>⚖️ '+(x.weight||'—')+' кг · 🛣️ '+(x.distance||'—')+' км<br>🚛 '+(x.body||'Фургон')+'<br>💳 '+(x.paymentMethod||'Наличные')+'<br>🧾 '+(x.vat||'Без НДС')+(x.paymentDetails?'<br>📝 '+x.paymentDetails:'')+'</div>'+
+    '<span class="tag">'+(isDemo?'🧪 Демо-пример':'🌐 Заявка с сервера')+'</span>'+
+    '<span class="tag">'+(x.status==='Открыт'?'🆕 Новая заявка':x.status)+'</span>'+
+    '<button class="primary full" onclick="offer(\''+String(x.id).replace(/'/g,"\\'")+'\')">🤝 Откликнуться на груз</button>'+
+    '<button class="rolebtn" onclick="details(\''+String(x.id).replace(/'/g,"\\'")+'\')">Подробнее о грузе</button></div>';
+  list.innerHTML=(loadError?'<div class="panel" style="border-color:#d64545;color:#fecaca">⚠️ '+loadError+'</div>':'')+
+    '<h2>🌐 Актуальные заявки ('+live.length+')</h2>'+
+    (live.length?live.map(x=>card(x,false)).join(''):'<div class="empty">Открытых заявок пока нет.</div>')+
+    (demos.length?'<h2 style="opacity:.7;font-size:18px">🧪 Демо-примеры ('+demos.length+')</h2>'+demos.map(x=>card(x,true)).join(''):'');
+}
+function clearFilters(){
+document.getElementById('filterOrigin').value='';
+document.getElementById('filterDestination').value='';
+document.getElementById('filterWeight').value='';
+document.getElementById('filterSort').value='default';
+renderCatalog();
+}
+
+function details(id){
+const x=[...serverCatalogOrders,...demo,...myOrders].find(o=>String(o.id)===String(id));
+if(!x)return;
+alert('Груз: '+x.cargo+'\nМаршрут: '+x.origin+' → '+x.destination+'\nВес: '+x.weight+' кг\nРасстояние: '+(x.distance||'—')+' км\nТип кузова: '+(x.body||'Фургон')+'\nЦена: '+Number(x.price||0).toLocaleString('ru-RU')+' ₽');
+}
+
+function offer(id){
+if(role!=='driver'){alert('Только водитель может отправлять предложения.');return;}
+const x=[...serverCatalogOrders,...demo,...myOrders].find(o=>String(o.id)===String(id));
+if(!x)return;
+if(x.status==='Перевозчик выбран'){
+alert('Заказ уже закреплён за перевозчиком.');
+return;
+}
+const price=prompt('Предложите свою цену за перевозку, ₽:',x.price||'');
+if(price===null)return;
+const n=Number(price);
+if(!Number.isFinite(n)||n<=0){alert('Введите корректную цену.');return;}
+let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
+if(offers.some(o=>o.shipmentId===id&&o.status==='На рассмотрении')){
+alert('Вы уже отправили предложение по этому грузу.');
+return;
+}
+offers.unshift({
+id:Date.now(),
+shipmentId:id,
+route:x.origin+' → '+x.destination,
+cargo:x.cargo,
+price:n,
+driverName:profile.name||'Перевозчик демо',
+driverPhone:profile.phone||'Не указан',
+driverManagerName:profile.managerName||'',
+driverManagerPhone:profile.managerPhone||'',
+driverCar:profile.car||'',
+driverCarColor:profile.carColor||'',
+driverCarPlate:profile.carPlate||'',
+driverCarDimensions:profile.carDimensions||'',
+driverCarCapacity:profile.carCapacity||'',
+status:'На рассмотрении'
+});
+localStorage.setItem('cm_offers',JSON.stringify(offers));
+alert('Предложение отправлено заказчику! Цена: '+n.toLocaleString('ru-RU')+' ₽');
+renderCatalog();
+}
+
+function chooseDriver(shipmentId, offerId){
+if(role!=='customer'){alert('Выбор перевозчика доступен только заказчику.');return;}
+let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
+let orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+const order=orders.find(o=>String(o.id)===String(shipmentId));
+const selected=offers.find(o=>String(o.id)===String(offerId)&&String(o.shipmentId)===String(shipmentId));
+if(!order||!selected){alert('Не удалось найти заявку или предложение.');return;}
+if(order.status!=='Открыт'){alert('Выбрать перевозчика можно только для открытого заказа.');return;}
+if(selected.status!=='На рассмотрении'){alert('Это предложение уже обработано.');return;}
+order.status='Перевозчик выбран';
+order.selectedDriver=selected.driverName;
+order.selectedPhone=selected.driverPhone;
+order.selectedPrice=selected.price;
+order.selectedManagerName=selected.driverManagerName||'';
+order.selectedManagerPhone=selected.driverManagerPhone||'';
+order.selectedCar=selected.driverCar||'';
+order.selectedCarColor=selected.driverCarColor||'';
+order.selectedCarPlate=selected.driverCarPlate||'';
+order.selectedCarDimensions=selected.driverCarDimensions||'';
+order.selectedCarCapacity=selected.driverCarCapacity||'';
+selected.status='Выбран';
+offers.forEach(o=>{
+if(o.shipmentId===shipmentId&&o.id!==offerId&&o.status==='На рассмотрении')o.status='Отклонён';
+});
+localStorage.setItem('cm_orders',JSON.stringify(orders));
+localStorage.setItem('cm_offers',JSON.stringify(offers));
+myOrders=orders;
+alert('Перевозчик выбран! Цена: '+selected.price.toLocaleString('ru-RU')+' ₽');
+renderOrders();
+}
+
+function rateCustomerPrompt(shipmentId){
+if(role!=='driver'){alert('Оценивать заказчика может только водитель.');return;}
+const stars=prompt('Оцените заказчика от 1 до 5 звёзд:');
+if(stars===null)return;
+const comment=prompt('Комментарий к заказчику (необязательно):')||'';
+submitCustomerRating(shipmentId,stars,comment);
+}
+
+function submitCustomerRating(shipmentId, stars, comment){
+if(role!=='driver'){alert('Оценивать заказчика может только водитель.');return;}
+myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
+const order=myOrders.find(x=>x.id===shipmentId);
+const myOffer=offers.find(x=>x.shipmentId===shipmentId&&x.status==='Выбран'&&x.driverPhone===profile.phone);
+if(!order||order.status!=='Завершён'||!myOffer){
+alert('Оценить можно только завершённую перевозку, в которой вы участвовали.');
+return;
+}
+customerRatings=JSON.parse(localStorage.getItem('cm_customer_ratings')||'[]');
+if(customerRatings.some(r=>r.shipmentId===shipmentId&&r.driverId===profile.phone)){
+alert('Вы уже оценили заказчика по этой перевозке.');
+return;
+}
+stars=Number(stars);
+if(!Number.isInteger(stars)||stars<1||stars>5){
+alert('Выберите оценку от 1 до 5 звёзд.');
+return;
+}
+customerRatings.push({
+shipmentId,
+customerPhone:order.customerPhone||'',
+customerName:order.customerName||'',
+driverId:profile.phone||'',
+driverName:profile.name||myOffer.driverName||'',
+stars,
+comment:String(comment||'').trim(),
+date:new Date().toISOString()
+});
+localStorage.setItem('cm_customer_ratings',JSON.stringify(customerRatings));
+alert('Спасибо! Ваша оценка сохранена.');
+renderOrders();
+}
+
+function driverMarkComplete(id){
+if(role!=='driver'){alert('Завершать перевозку может только выбранный водитель.');return;}
+  const orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  const offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
+  const order=orders.find(o=>String(o.id)===String(id));
+  const myOffer=offers.find(o=>String(o.shipmentId)===String(id)&&o.status==='Выбран'&&normalizePhone(o.driverPhone)===normalizePhone(profile.phone));
+  if(!order||order.status!=='Перевозчик выбран'||!myOffer){alert('Отметить завершение может только выбранный водитель активной перевозки.');return;}
+  if(!confirm('Отметить перевозку как выполненную? Заказчик должен подтвердить завершение.'))return;
+  order.status='Водитель завершил';order.driverCompletedAt=new Date().toISOString();
+  localStorage.setItem('cm_orders',JSON.stringify(orders));
+  alert('Отправлено заказчику на подтверждение.');renderOrders();
+}
+function customerConfirmComplete(id){
+if(role!=='customer'){alert('Подтверждать завершение может только заказчик.');return;}
+  const orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  const order=orders.find(o=>String(o.id)===String(id)&&normalizePhone(o.customerPhone)===normalizePhone(profile.phone));
+  if(!order||order.status!=='Водитель завершил'){alert('Нет перевозки, ожидающей вашего подтверждения.');return;}
+  if(!confirm('Подтвердить, что перевозка выполнена? После подтверждения заказ перейдёт в историю.'))return;
+  order.status='Завершён';order.completedAt=new Date().toISOString();
+  localStorage.setItem('cm_orders',JSON.stringify(orders));ordersView='history';renderOrders();
+  alert('Перевозка завершена. Теперь можно оставить оценки.');
+}
+function customerRateDriverUI(order){
+  driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');
+  const rated=driverRatings.find(r=>String(r.shipmentId)===String(order.id)&&normalizePhone(r.customerPhone)===normalizePhone(profile.phone));
+  return rated?`<div class="panel"><strong>⭐ Ваша оценка водителя: ${rated.stars}/5</strong><div class="meta">${rated.comment||'Без комментария'}</div></div>`:`<button class="primary full" onclick="rateDriverPrompt('${String(order.id)}')">⭐ Оценить водителя</button>`;
+}
+function rateDriverPrompt(id){
+if(role!=='customer'){alert('Оценивать водителя может только заказчик.');return;}
+  const stars=prompt('Оцените водителя от 1 до 5 звёзд:');if(stars===null)return;
+  const comment=prompt('Комментарий к водителю (необязательно):')||'';submitDriverRating(id,stars,comment);
+}
+function submitDriverRating(id,stars,comment){
+if(role!=='customer'){alert('Оценивать водителя может только заказчик.');return;}
+  const orders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  const order=orders.find(o=>String(o.id)===String(id)&&normalizePhone(o.customerPhone)===normalizePhone(profile.phone)&&o.status==='Завершён');
+  if(!order||!order.selectedPhone){alert('Оценивать можно только выбранного водителя завершённой перевозки.');return;}
+  driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');
+  if(driverRatings.some(r=>String(r.shipmentId)===String(id)&&normalizePhone(r.customerPhone)===normalizePhone(profile.phone))){alert('Вы уже оценили водителя по этой перевозке.');return;}
+  stars=Number(stars);if(!Number.isInteger(stars)||stars<1||stars>5){alert('Оценка должна быть от 1 до 5 звёзд.');return;}
+  driverRatings.push({shipmentId:id,driverPhone:order.selectedPhone,driverName:order.selectedDriver||'',customerPhone:profile.phone||'',customerName:profile.name||'',stars,comment:String(comment||'').trim(),date:new Date().toISOString()});
+  localStorage.setItem('cm_driver_ratings',JSON.stringify(driverRatings));alert('Спасибо! Оценка водителя сохранена.');renderOrders();
+}
+
+function setOrdersView(view){if(!['active','history'].includes(view)){return;}ordersView=view;renderOrders();}
+
+function renderOrders(){
+myOrders=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+let offers=JSON.parse(localStorage.getItem('cm_offers')||'[]');
+driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');customerRatings=JSON.parse(localStorage.getItem('cm_customer_ratings')||'[]');
+
+if(role==='driver'){
+ordersTitle.textContent='Кабинет перевозчика';
+accountInfo.innerHTML='<strong>🚛 Кабинет перевозчика</strong><p class="meta">Ваши отклики и предложения.</p><button class="primary full" onclick="openPage(\'catalog\')">🔎 Найти грузы</button>';
+const driverOffers=offers.filter(x=>{
+const order=myOrders.find(o=>o.id===x.shipmentId);
+return ordersView==='history'
+? order&&order.status==='Завершён'
+: !order||order.status!=='Завершён';
+});
+ordersList.innerHTML=driverOffers.length
+? driverOffers.map(x=>{
+const customerOrder=myOrders.find(o=>o.id===x.shipmentId);
+const contacts=(x.status==='Выбран'&&customerOrder&&['Перевозчик выбран','Водитель завершил','Завершён'].includes(customerOrder.status))
+? `<div class="panel"><strong>🤝 Заказ подтверждён</strong><p class="note">Свяжитесь для согласования деталей.</p><a class="primary full" style="display:block;text-align:center;text-decoration:none" href="tel:${customerOrder.customerPhone||''}">📞 Свяжитесь для согласования деталей</a><div class="meta">👤 ${customerOrder.customerName||'—'}<br>☎️ ${customerOrder.customerPhone||'—'}<br>🧑‍💼 Менеджер: ${customerOrder.customerManagerName||'—'}<br>📱 Телефон менеджера: ${customerOrder.customerManagerPhone||'—'}</div></div>`
+: '';
+const alreadyRated=customerRatings.some(r=>r.shipmentId===x.shipmentId&&r.driverId===profile.phone);
+const ratingUI=(ordersView==='history'&&customerOrder&&customerOrder.status==='Завершён'&&x.status==='Выбран')
+? (alreadyRated
+? `<div class="panel"><strong>⭐ Ваша оценка заказчика: ${customerRatings.find(r=>r.shipmentId===x.shipmentId&&r.driverId===profile.phone)?.stars||'—'}/5</strong><div class="meta">${customerRatings.find(r=>r.shipmentId===x.shipmentId&&r.driverId===profile.phone)?.comment||''}</div></div>`
+: `<button class="primary full" onclick="rateCustomerPrompt('${String(x.shipmentId)}')">⭐ Оценить заказчика</button>`)
+: '';
+const completionBtn=(ordersView==='active'&&customerOrder&&customerOrder.status==='Перевозчик выбран'&&x.status==='Выбран')?`<button class="primary full" onclick="driverMarkComplete('${String(x.shipmentId)}')">🏁 Отметить перевозку завершённой</button>`:'';
+return `<div class="shipment"><div class="route">${x.route}</div><div class="meta">${x.cargo}</div><div class="price">${Number(x.price).toLocaleString('ru-RU')} ₽</div><span class="status">${x.status}</span>${contacts}${completionBtn}${ratingUI}</div>`;
+}).join('')
+: '<div class="empty">Пока нет откликов. Перейдите в каталог.</div>';
+}else{
+ordersTitle.textContent='Кабинет заказчика';
+accountInfo.innerHTML='<strong>📦 Кабинет заказчика</strong><p class="meta">Создавайте заявки и выбирайте перевозчиков из предложений.</p><button class="primary full" onclick="openPage(\'form\')">＋ Создать заявку</button><button class="rolebtn full" onclick="openPage(\'calculator\')">🧮 Рассчитать стоимость перевозки</button>';
+const customerOrders=myOrders.filter(x=>(x.customerPhone===profile.phone)&& (ordersView==='history'?x.status==='Завершён':!['Завершён','Отменён'].includes(x.status)));
+ordersList.innerHTML=customerOrders.length
+? customerOrders.map(x=>{
+let related=offers.filter(o=>o.shipmentId===x.id);
+let chosen=x.selectedDriver?`<div class="panel"><strong>✅ Перевозчик выбран</strong><div class="meta">👤 ${x.selectedDriver}<br>📞 ${x.selectedPhone||'—'}<br>🧑‍💼 ${x.selectedManagerName||'—'}<br>📱 Телефон менеджера: ${x.selectedManagerPhone||'—'}<br>🚐 ${x.selectedCar||'Автомобиль не указан'}<br>🎨 ${x.selectedCarColor||'Цвет не указан'}<br>🔢 Госномер: ${x.selectedCarPlate||'Не указан'}<br>📐 Габариты: ${x.selectedCarDimensions||'Не указаны'}<br>⚖️ Грузоподъёмность: ${x.selectedCarCapacity||'Не указана'} кг<br>💰 ${Number(x.selectedPrice||x.price||0).toLocaleString('ru-RU')} ₽</div></div>`:'';
+let offersHtml=related.length?'<h3>Предложения перевозчиков ('+related.length+')</h3>'+related.map(o=>`<div class="panel"><strong>🚛 ${o.driverName||'Перевозчик'}</strong><div class="meta">📞 ${o.driverPhone||'—'}<br>🧑‍💼 ${o.driverManagerName||'—'}<br>📱 Менеджер: ${o.driverManagerPhone||'—'}<br>🚐 ${o.driverCar||'Автомобиль не указан'}<br>🎨 ${o.driverCarColor||'Цвет не указан'}<br>🔢 Госномер: ${o.driverCarPlate||'Не указан'}<br>📐 Габариты: ${o.driverCarDimensions||'Не указаны'}<br>⚖️ Грузоподъёмность: ${o.driverCarCapacity||'Не указана'} кг<br>📦 ${o.cargo||x.cargo}</div><div class="price">${Number(o.price).toLocaleString('ru-RU')} ₽</div><span class="tag">${o.status}</span>${x.status==='Открыт'&&o.status==='На рассмотрении'?`<button class="primary full" onclick="chooseDriver('${String(x.id)}','${String(o.id)}')">Выбрать перевозчика</button>`:''}</div>`).join(''):'<div class="meta">Пока нет предложений перевозчиков.</div>';
+return `<div class="shipment"><div class="route">${x.origin} → ${x.destination}</div><div class="price">${Number(x.price||0).toLocaleString('ru-RU')} ₽</div><div class="meta">${x.cargo} · ${x.weight} кг<br>📅 Подача: ${x.pickupDate||'Не указана'} · 🕒 ${x.pickupTime||'Не указано'}<br>💳 ${x.paymentMethod||'Наличные'}<br>🧾 ${x.vat||'Без НДС'}${x.paymentDetails?'<br>📝 '+x.paymentDetails:''}</div><span class="status">${x.status}</span>${x.status==='Перевозчик выбран'||x.status==='Водитель завершил'?`<div class="panel"><strong>🤝 Перевозчик подтвердил заказ</strong><p class="note">Свяжитесь для согласования деталей.</p><a class="primary full" style="display:block;text-align:center;text-decoration:none" href="tel:${x.selectedPhone||''}">📞 Свяжитесь для согласования деталей</a></div>`:''}${chosen}${offersHtml}${x.status==='Водитель завершил'?`<button class="primary full" onclick="customerConfirmComplete('${String(x.id)}')">✅ Подтвердить завершение</button>`:''}${x.status==='Завершён'&&ordersView==='history'?customerRateDriverUI(x):''}${x.status==='Открыт'?`<button class="rolebtn full" onclick="editOrder('${String(x.id)}')">✏️ Редактировать заказ</button><button class="danger full" onclick="deleteOrder('${String(x.id)}')">🗑 Удалить заказ</button>`:''}</div>`;
+}).join('')
+: '<div class="empty">Заявок пока нет. Создайте первую перевозку.</div>';
+}
+}
+
+function editOrder(id){
+if(role!=='customer'){alert('Редактировать заказы может только заказчик.');return;}
+  const list=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+  const x=list.find(o=>String(o.id)===String(id)&&String(o.customerPhone||'')===String(profile.phone||'')&&o.status==='Открыт');
+  if(!x){alert('Редактировать можно только свой открытый заказ.');return;}
+  editingOrderId=id;
+  const f=shipmentForm;
+  for(const [key,value] of Object.entries(x)){
+    const field=f.elements.namedItem(key);
+    if(field&&key!=='id'&&key!=='status'&&key!=='customerPhone'&&key!=='customerName')field.value=value??'';
+  }
+  document.getElementById('editingOrderId').value=id;
+  f.querySelector('button[type="submit"]').textContent='💾 Сохранить изменения';
+  document.querySelector('#form h1').textContent='Редактирование заказа';
+  openPage('form');
+}
+function deleteOrder(id){
+if(role!=='customer'){alert('Отменять заказы может только заказчик.');return;}
+  try{
+    const list=JSON.parse(localStorage.getItem('cm_orders')||'[]');
+    const currentProfile=JSON.parse(localStorage.getItem('cm_profile')||'{}');
+    const phone=String(currentProfile.phone||profile.phone||'').trim();
+    const x=list.find(o=>String(o.id)===String(id) && String(o.customerPhone||'').trim()===phone);
+    if(!x){alert('Заказ не найден. Проверьте, что профиль сохранён с тем же телефоном, с которым создавался заказ.');return;}
+    if(x.status!=='Открыт'){alert('Удалять можно только открытый заказ без выбранного перевозчика.');return;}
+    if(!confirm('Отменить этот заказ? Он исчезнет из активных и каталога, но сохранится в истории.'))return;
+    x.status='Отменён';x.cancelledAt=Date.now();
+    localStorage.setItem('cm_orders',JSON.stringify(list));
+    myOrders=list;
+    const offersList=JSON.parse(localStorage.getItem('cm_offers')||'[]');
+    offersList.forEach(o=>{if(String(o.shipmentId)===String(id)&&o.status==='На рассмотрении')o.status='Заказ отменён';});
+    localStorage.setItem('cm_offers',JSON.stringify(offersList));
+    offers=offersList;
+    renderOrders();
+    alert('Заказ отменён и убран из активных. Запись сохранена в истории.');
+  }catch(err){console.error('deleteOrder failed',err);alert('Не удалось отменить заказ: '+(err.message||err));}
+}
+function resetShipmentForm(){
+  editingOrderId=null;shipmentForm.reset();document.getElementById('editingOrderId').value='';
+  shipmentForm.querySelector('button[type="submit"]').textContent='Опубликовать заявку';
+  document.querySelector('#form h1').textContent='Новая перевозка';
+}
+
+shipmentForm.addEventListener('submit',async e=>{
+if(role!=='customer'){e.preventDefault();alert('Создавать и изменять заказы может только заказчик.');return;}
+e.preventDefault();
+const f=new FormData(shipmentForm);
+const editId=String(f.get('editingOrderId')||editingOrderId||'');
+const data={
+  origin:f.get('origin'),destination:f.get('destination'),
+  pickupDate:f.get('pickupDate'),pickupTime:f.get('pickupTime'),
+  weight:Number(f.get('weight')),distance:Number(f.get('distance')),
+  length:f.get('length'),width:f.get('width'),height:f.get('height'),
+  pallets:f.get('pallets'),body:f.get('body'),load:f.get('load'),
+  cargo:f.get('cargo'),price:Number(f.get('price')),
+  paymentMethod:f.get('paymentMethod')||'Наличные',
+  vat:f.get('vat')||'Без НДС',paymentDetails:f.get('paymentDetails')||'',
+  customerName:profile.name||'',customerPhone:profile.phone||'',
+  customerManagerName:profile.managerName||'',customerManagerPhone:profile.managerPhone||''
+};
+const submitButton=shipmentForm.querySelector('button[type="submit"]');
+submitButton.disabled=true; submitButton.textContent='Сохранение на сервере...';
+try {
+  if(editId) {
+    const existing=myOrders.find(o=>String(o.id)===editId||String(o.serverId)===editId);
+    if(!existing||!existing.serverId) throw new Error('Редактирование старой локальной заявки пока не подключено. Новые серверные заявки можно будет редактировать следующим этапом.');
+    await cargoApi('/api/shipments/'+encodeURIComponent(existing.serverId),{method:'PATCH',body:JSON.stringify({
+      title:data.cargo,description:cargoServerDescription(data),
+      pickup_address:data.origin,delivery_address:data.destination,
+      pickup_date:data.pickupDate,pickup_time:data.pickupTime,
+      cargo_dimensions:[data.length,data.width,data.height].filter(Boolean).join('×'),
+      price_hint:data.price
+    })});
+    const idx=myOrders.findIndex(o=>o===existing);
+    myOrders[idx]={...existing,...data};
+    alert('Изменения сохранены на сервере.');
+  } else {
+    const server=await cargoApi('/api/shipments',{method:'POST',body:JSON.stringify({
+      title:data.cargo,description:cargoServerDescription(data),
+      pickup_address:data.origin,delivery_address:data.destination,
+      pickup_date:data.pickupDate,pickup_time:data.pickupTime,
+      cargo_dimensions:[data.length,data.width,data.height].filter(Boolean).join('×'),
+      price_hint:data.price
+    })});
+    myOrders.unshift(cargoLocalOrder(server,data));
+    alert('Заявка опубликована на сервере! Номер: '+server.id);
+  }
+  localStorage.setItem('cm_orders',JSON.stringify(myOrders));
+  resetShipmentForm();openPage('orders');
+} catch(err) {
+  console.error('Shipment save failed:',err);
+  alert('Не удалось сохранить заявку на сервере: '+err.message);
+} finally {
+  submitButton.disabled=false;submitButton.textContent=editId?'Сохранить изменения':'Опубликовать заявку';
+}
+});
+
+function saveProfile(){
+if(!['customer','driver'].includes(role)){alert('Некорректная роль профиля.');return;}
+  try{
+    const val=id=>{const el=document.getElementById(id);return el?el.value:'';};
+    const updated={
+      ...profile,
+      name:val('profileName').trim(),
+      phone:val('profilePhone').trim(),
+      role:role, // роль меняется только отдельной кнопкой подтверждения
+      managerName:val('profileManagerName').trim(),
+      managerPhone:val('profileManagerPhone').trim(),
+      car:val('profileCar').trim(),
+      carColor:val('profileCarColor').trim(),
+      carPlate:val('profileCarPlate').trim(),
+      carDimensions:val('profileCarDimensions').trim(),
+      carCapacity:val('profileCarCapacity').trim()
+    };
+    if(!updated.name){alert('Введите имя.');return;}
+    if(!updated.phone){alert('Введите телефон.');return;}
+    profile=updated;
+    localStorage.setItem('cm_profile',JSON.stringify(profile));
+    localStorage.setItem('cm_role',role);
+    setupRoleUI();
+    alert('Профиль сохранён!');
+  }catch(err){console.error('saveProfile failed',err);alert('Не удалось сохранить профиль: '+(err.message||err));}
+}
+
+function renderDriverReputation(){
+ const box=document.getElementById('driverReputation'),summary=document.getElementById('driverRatingSummary'),reviews=document.getElementById('driverRatingReviews');if(!box||!summary||!reviews)return;
+ profile=JSON.parse(localStorage.getItem('cm_profile')||'{}');driverRatings=JSON.parse(localStorage.getItem('cm_driver_ratings')||'[]');
+ const mine=driverRatings.filter(r=>normalizePhone(r.driverPhone)===normalizePhone(profile.phone)).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+ box.style.display=role==='driver'?'block':'none';if(!mine.length){summary.innerHTML='<div class="meta">Пока нет оценок водителя.</div>';reviews.innerHTML='';return;}
+ const avg=mine.reduce((sum,r)=>sum+Number(r.stars||0),0)/mine.length;summary.innerHTML='<div style="font-size:28px;font-weight:bold">⭐ '+avg.toFixed(1)+' / 5</div><div class="meta">На основании '+mine.length+' оценок</div>';
+ reviews.innerHTML=mine.slice(0,5).map(r=>'<div class="panel"><strong>⭐ '+r.stars+'/5</strong><div class="meta">👤 '+(r.customerName||'Заказчик')+'</div><p>'+(r.comment||'Без комментария')+'</p></div>').join('');
+}
+
+function normalizePhone(phone){
+return String(phone||'').replace(/\D/g,'');
+}
+
+function renderCustomerReputation(){
+const box=document.getElementById('customerReputation');
+const summary=document.getElementById('customerRatingSummary');
+const reviews=document.getElementById('customerRatingReviews');
+if(!box||!summary||!reviews)return;
+
+profile=JSON.parse(localStorage.getItem('cm_profile')||'{}');
+customerRatings=JSON.parse(localStorage.getItem('cm_customer_ratings')||'[]');
+
+const myPhone=normalizePhone(profile.phone);
+const myReviews=customerRatings.filter(r=>{
+const ratingPhone=normalizePhone(r.customerPhone);
+return myPhone&&ratingPhone&&myPhone===ratingPhone;
+}).sort((a,b)=>new Date(b.date||0)-new Date(a.date||0));
+
+box.style.display='block';
+
+if(!myReviews.length){
+summary.innerHTML='<div class="meta">⭐ У вас пока нет оценок перевозчиков.</div>';
+reviews.innerHTML='';
+return;
+}
+
+const avg=myReviews.reduce((sum,r)=>sum+Number(r.stars||0),0)/myReviews.length;
+summary.innerHTML='<div style="font-size:28px;font-weight:bold">⭐ '+avg.toFixed(1)+' / 5</div><div class="meta">На основании '+myReviews.length+' оценок</div>';
+
+const expanded=box.dataset.expanded==='true';
+const visibleReviews=expanded?myReviews:myReviews.slice(0,1);
+
+reviews.innerHTML='<h4>💬 Отзывы перевозчиков</h4>'+visibleReviews.map(r=>{
+const date=r.date?new Date(r.date).toLocaleDateString('ru-RU'):'';
+return '<div class="panel"><strong>⭐ '+r.stars+'/5</strong><div class="meta">🚛 '+(r.driverName||'Перевозчик')+' · '+date+'</div><p>'+(r.comment||'Без комментария')+'</p></div>';
+}).join('')+(myReviews.length>1?'<button class="primary full" onclick="toggleCustomerReviews()">'+(expanded?'🙈 Скрыть остальные отзывы':'📖 Показать остальные отзывы ('+(myReviews.length-1)+')')+'</button>':'');
+}
+
+function toggleCustomerReviews(){
+const box=document.getElementById('customerReputation');
+if(!box)return;
+box.dataset.expanded=box.dataset.expanded!=='true'?'true':'false';
+renderCustomerReputation();
+}
+
+function loadProfile(){
+profile=JSON.parse(localStorage.getItem('cm_profile')||'{}');
+profileName.value=profile.name||'';
+profilePhone.value=profile.phone||'';
+profileRole.value=profile.role||role;
+profileManagerName.value=profile.managerName||'';
+profileManagerPhone.value=profile.managerPhone||'';
+profileCar.value=profile.car||'';
+profileCarColor.value=profile.carColor||'';
+profileCarPlate.value=profile.carPlate||'';
+profileCarDimensions.value=profile.carDimensions||'';
+profileCarCapacity.value=profile.carCapacity||'';
+}
+
+document.addEventListener("DOMContentLoaded", function(){if(window.Telegram?.WebApp){window.Telegram.WebApp.ready();window.Telegram.WebApp.expand();}checkRegistrationGate();setupRoleUI();});
+document.addEventListener("visibilitychange", function(){if(!document.hidden && role==="driver" && document.getElementById("catalog")?.classList.contains("active")) renderCatalog();});
+
+// cargo-registration-v1
+let registrationRole = 'customer';
+
+function selectRegistrationRole(r){
+  registrationRole = r;
+  document.querySelectorAll('#registrationGate .reg-role').forEach(el=>{
+    el.classList.toggle('selected', el.dataset.regRole === r);
+  });
+}
+
+async function completeRegistration(){
+
+  const name = document.getElementById('regName').value.trim();
+  const phone = document.getElementById('regPhone').value.trim();
+  const error = document.getElementById('regError');
+
+  if(!name || !phone){
+    error.textContent = 'Заполните имя и телефон.';
+    return;
+  }
+
+  error.textContent = 'Регистрация...';
+
+  try {
+    const response = await fetch(
+      CARGO_API+'/api/register',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          name,
+          phone,
+          role: registrationRole,
+          vehicle: ''
+        })
+      }
+    );
+
+    const result = await response.json();
+
+    if(!response.ok){
+      throw new Error(result.error || 'Ошибка регистрации');
+    }
+
+    localStorage.setItem('cm_token', result.token);
+
+    let oldProfile = {};
+    try {
+      oldProfile = JSON.parse(localStorage.getItem('cm_profile') || '{}');
+    } catch(e) {}
+
+    const newProfile = {
+      ...oldProfile,
+      ...result.user,
+      name,
+      phone,
+      role: registrationRole
+    };
+
+    localStorage.setItem('cm_profile', JSON.stringify(newProfile));
+    localStorage.setItem('cm_role', registrationRole);
+
+    role = registrationRole;
+    profile = newProfile;
+
+    document.getElementById('registrationGate').style.display = 'none';
+    error.textContent = '';
+
+    loadProfile();
+    setupRoleUI();
+    openPage('home');
+
+    alert('Регистрация успешно завершена!');
+
+  } catch(err) {
+    console.error('Registration error:', err);
+    error.textContent = err.message || 'Не удалось зарегистрироваться. Проверьте соединение.';
+  }
+}
+
+
+async function checkRegistrationGate(){
+  const gate = document.getElementById("registrationGate");
+  const token = localStorage.getItem('cm_token');
+  if(token){
+    try{
+        const response = await fetch(CARGO_API+'/api/me', {
+        method:'GET',
+        headers:{'Authorization':'Bearer '+token}
+      });
+      if(response.ok){
+        const user = await response.json();
+        const savedProfile = JSON.parse(localStorage.getItem('cm_profile')||'{}');
+        const restoredProfile = {...savedProfile,...user};
+        localStorage.setItem('cm_profile',JSON.stringify(restoredProfile));
+        localStorage.setItem('cm_role',restoredProfile.role||'customer');
+        role=restoredProfile.role||'customer';
+        profile=restoredProfile;
+        gate.style.display='none';
+        loadProfile();
+        setupRoleUI();
+        openPage('home');
+        return;
+      }
+      if(response.status===401){
+        localStorage.removeItem('cm_token');
+      }
+    }catch(err){
+      console.warn('Session restore failed; showing registration gate.',err);
+    }
+  }
+  gate.style.display='flex';
+}
+
+function exportCargoBackup(){
+  try{
+    const keys=['cm_orders','cm_offers','cm_profile','cm_role','cm_customer_ratings','cm_driver_ratings'];
+    const data={format:'CargoMiniAppBackup',version:1,createdAt:new Date().toISOString(),data:{}};
+    keys.forEach(k=>{const v=localStorage.getItem(k);if(v!==null)data.data[k]=v;});
+    const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+    const url=URL.createObjectURL(blob);const a=document.createElement('a');
+    a.href=url;a.download='cargo-mini-backup-'+new Date().toISOString().slice(0,10)+'.json';
+    document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(url);
+    alert('Резервная копия сохранена. Храните файл в надёжном месте.');
+  }catch(err){console.error('backup export',err);alert('Не удалось создать копию: '+(err.message||err));}
+}
+function importCargoBackup(event){
+  const file=event.target.files&&event.target.files[0];if(!file)return;
+  const reader=new FileReader();
+  reader.onload=()=>{try{
+    const backup=JSON.parse(String(reader.result||''));
+    if(backup.format!=='CargoMiniAppBackup'||!backup.data||typeof backup.data!=='object')throw new Error('Файл не является резервной копией Cargo Mini App.');
+    const keys=['cm_orders','cm_offers','cm_profile','cm_role','cm_customer_ratings','cm_driver_ratings'];
+    for(const k of keys){if(backup.data[k]!==undefined){const raw=backup.data[k];if(typeof raw!=='string')throw new Error('Некорректный формат данных: '+k);if(k!=='cm_role')JSON.parse(raw);if(k==='cm_role'&&!['customer','driver'].includes(raw))throw new Error('Некорректная роль.');}}
+    if(!confirm('Восстановить данные из файла? Текущие профили, заказы, отклики и оценки будут заменены данными резервной копии.'))return;
+    keys.forEach(k=>{if(backup.data[k]!==undefined)localStorage.setItem(k,backup.data[k]);else localStorage.removeItem(k);});
+    alert('Данные восстановлены. Страница перезагрузится.');location.reload();
+  }catch(err){console.error('backup import',err);alert('Не удалось восстановить копию: '+(err.message||err));}};
+  reader.onerror=()=>alert('Не удалось прочитать файл.');reader.readAsText(file);event.target.value='';
+}
+
+</script>
+
+<!-- cargo-registration-v1 -->
+<div id="registrationGate" style="display:none">
+  <div class="reg-card">
+    <h2>Добро пожаловать в Cargo Market</h2>
+    <p>Создайте профиль, чтобы начать работу.</p>
+
+    <label for="regName">Ваше имя</label>
+    <input id="regName" autocomplete="name" placeholder="Имя">
+
+    <label for="regPhone">Телефон</label>
+    <input id="regPhone" type="tel" autocomplete="tel" placeholder="+7 999 123-45-67">
+
+    <label>Кто вы?</label>
+    <div class="reg-roles">
+      <div class="reg-role selected" data-reg-role="customer" onclick="selectRegistrationRole('customer')">📦 Заказчик</div>
+      <div class="reg-role" data-reg-role="driver" onclick="selectRegistrationRole('driver')">🚚 Водитель</div>
+    </div>
+
+    <button onclick="completeRegistration()">Создать профиль и продолжить</button>
+    <div id="regError" class="reg-error"></div>
+  </div>
+</div>
+
+</body>
+</html>

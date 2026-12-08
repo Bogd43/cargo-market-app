@@ -1,0 +1,164 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-main: #0b1120;
+    --bg-surface: #131d33;
+    --bg-card: #1b2842;
+    --bg-card-hover: #223253;
+    --border-color: #2b3e61;
+    --text-primary: #f8fafc;
+    --text-secondary: #94a3b8;
+    --text-muted: #64748b;
+    --accent: #ff8a1e;
+    --accent-hover: #f97316;
+    --accent-glow: rgba(255, 138, 30, 0.25);
+    --badge-bg: #223554;
+    --success: #10b981;
+    --font-density-padding: 1rem;
+  }
+
+  .theme-light {
+    --bg-main: #f1f5f9;
+    --bg-surface: #ffffff;
+    --bg-card: #ffffff;
+    --bg-card-hover: #f8fafc;
+    --border-color: #cbd5e1;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #64748b;
+    --accent: #ea580c;
+    --accent-hover: #c2410c;
+    --accent-glow: rgba(234, 88, 12, 0.2);
+    --badge-bg: #e2e8f0;
+    --success: #059669;
+  }
+
+  .theme-cyber {
+    --bg-main: #060913;
+    --bg-surface: #0c1222;
+    --bg-card: #111a33;
+    --bg-card-hover: #19274c;
+    --border-color: #1e3a6a;
+    --text-primary: #e0f2fe;
+    --text-secondary: #7dd3fc;
+    --text-muted: #38bdf8;
+    --accent: #06b6d4;
+    --accent-hover: #0891b2;
+    --accent-glow: rgba(6, 182, 212, 0.35);
+    --badge-bg: #162a4a;
+    --success: #00ffaa;
+  }
+
+  .theme-emerald {
+    --bg-main: #081611;
+    --bg-surface: #0f241d;
+    --bg-card: #153229;
+    --bg-card-hover: #1d4337;
+    --border-color: #265545;
+    --text-primary: #ecfdf5;
+    --text-secondary: #a7f3d0;
+    --text-muted: #6ee7b7;
+    --accent: #10b981;
+    --accent-hover: #059669;
+    --accent-glow: rgba(16, 185, 129, 0.3);
+    --badge-bg: #193f33;
+    --success: #34d399;
+  }
+
+  .theme-sunset {
+    --bg-main: #190e0e;
+    --bg-surface: #261515;
+    --bg-card: #341c1c;
+    --bg-card-hover: #452424;
+    --border-color: #582b2b;
+    --text-primary: #fff1f2;
+    --text-secondary: #fecdd3;
+    --text-muted: #fda4af;
+    --accent: #f43f5e;
+    --accent-hover: #e11d48;
+    --accent-glow: rgba(244, 63, 94, 0.3);
+    --badge-bg: #401f22;
+    --success: #10b981;
+  }
+
+  .theme-oled {
+    --bg-main: #000000;
+    --bg-surface: #0a0a0a;
+    --bg-card: #121212;
+    --bg-card-hover: #1c1c1c;
+    --border-color: #2e2e2e;
+    --text-primary: #ffffff;
+    --text-secondary: #a1a1aa;
+    --text-muted: #71717a;
+    --accent: #ff8a1e;
+    --accent-hover: #f97316;
+    --accent-glow: rgba(255, 138, 30, 0.25);
+    --badge-bg: #202020;
+    --success: #22c55e;
+  }
+
+  body {
+    background-color: var(--bg-main);
+    color: var(--text-primary);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    min-height: 100vh;
+    transition: background-color 0.25s ease, color 0.25s ease;
+  }
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Animations */
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 15px var(--accent-glow);
+  }
+  50% {
+    box-shadow: 0 0 25px var(--accent-glow);
+  }
+}
+
+.glow-active {
+  animation: pulseGlow 2.5s infinite ease-in-out;
+}
+
+/* В режиме Telegram Mini App скрываем дублирующую верхнюю навигацию:
+   главным меню остаётся фиксированная нижняя панель */
+[data-view="telegram"] .desktop-only {
+  display: none !important;
+}
+
+/* В узком мобильном фрейме Telegram (480px) карточки заказов и фильтры всегда в 1 колонку */
+[data-view="telegram"] .orders-grid {
+  grid-template-columns: 1fr !important;
+}
+[data-view="telegram"] .tg-filters-grid {
+  grid-template-columns: 1fr !important;
+}
+[data-view="telegram"] .tg-hero-pad {
+  padding: 1rem !important;
+}
+
+/* Плавное появление контента */
+@keyframes sheetUp {
+  from { transform: translateY(24px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+.animate-in.slide-in-from-bottom {
+  animation: sheetUp 0.25s ease-out;
+}
